@@ -43,7 +43,7 @@ A per-minute limit clears within the first wait. The daily Gemini limit does not
 
 ## Model requests on the free key
 
-One issue uses 3 Tirion runs when all goes well and 7 at worst, counting the Sonar retry. With 12 requests per run that is at most 84 per issue, or 420 for 5 issues, out of a reported 500 a day. Tries repeated after an error come on top. The 500 is for Flash-Lite. When `gemini-4-hydrogen` refuses requests, the crew switches to Flash-Lite by itself and leaves Hydrogen out for 15 minutes, then 30, then 60. Use plain code, not a model, for polling, waiting and heartbeats in the Omega steps.
+One issue uses 3 Tirion runs when all goes well and 7 at worst, counting the Sonar retry. With 12 requests per run that is at most 84 per issue, or 420 for 5 issues, out of a reported 500 a day. Tries repeated after an error come on top. The 500 is for one Flash-Lite model. Stronger models allow far fewer (20 a day for `gemini-4-hydrogen`), so only the fix uses them. When a model refuses requests, the crew switches to the next one by itself and leaves the first out for 15 minutes, then 30, then 60. Use plain code, not a model, for polling, waiting and heartbeats in the Omega steps.
 
 ## Timing
 
@@ -75,6 +75,7 @@ Do not pass a bare program name such as `'git'` or `'gh'` straight to `spawn`, `
 | `GEMINI_API_KEY` | needed by Tirion's `google` profile. Tirion gets it, the tests it writes do not |
 | `MURPHY_TIRION_MAX_REQUESTS` | model requests allowed per Tirion run, 25 by default. Set it to `12` tonight for the free Gemini key |
 | `MURPHY_TIRION_PROFILE` | `google` tonight |
-| `MURPHY_TIRION_MODEL` | models separated by commas, best first: `gemini-4-hydrogen,gemini-3.1-flash-lite` tonight |
+| `MURPHY_TIRION_MODEL` | models separated by commas, best first: `gemini-3.5-flash-lite,gemini-3.1-flash-lite` tonight |
+| `MURPHY_TIRION_FIX_MODEL` | the same, only for writing the fix: `gemini-4-hydrogen,gemini-3-flash-preview,gemini-3.5-flash-lite,gemini-3.1-flash-lite` tonight |
 
 Git must be able to push to bug-zoo without asking, and `user.name` and `user.email` must be set. Add `.work/` to `.gitignore`, and keep `runs/*/state/` out of commits.

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { loadConfig } from '../src/crew/config.mjs';
 import { FIXED, ISSUE, REPRO, TEST_FILE, givesTimeline, makeCrew, makeZoo, stubTirion, writesFix, writesRepro } from './helpers.mjs';
 
 const BRANCH = 'fix/issue-12';
@@ -119,4 +120,18 @@ test('two timeouts on the same fix do become needs-human', async () => {
   const crew = makeCrew(makeZoo(), stubTirion(writesRepro, givesTimeline, slow, slow));
   await crew.investigate(ISSUE);
   assert.equal((await crew.fix(ISSUE)).needsHuman, true);
+});
+
+test('only the fix uses the stronger models', async () => {
+  const tirion = stubTirion(writesRepro, givesTimeline);
+  const fixer = stubTirion(writesFix);
+  const crew = makeCrew(makeZoo(), tirion, { fixer });
+  await crew.investigate(ISSUE);
+  assert.equal((await crew.fix(ISSUE)).ok, true);
+  assert.deepEqual([tirion.calls.length, fixer.calls.length], [2, 1]);
+
+  const { config } = crew;
+  assert.deepEqual(config.tirionFixModels, config.tirionModels);
+  const split = loadConfig({ MURPHY_TIRION_MODEL: 'lite', MURPHY_TIRION_FIX_MODEL: 'strong, lite' });
+  assert.deepEqual([split.tirionModels, split.tirionFixModels], [['lite'], ['strong', 'lite']]);
 });

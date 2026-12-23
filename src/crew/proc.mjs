@@ -1,7 +1,8 @@
+import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 
-const CREDENTIAL_NAME = /(?:TOKEN|KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH)/i;
+const CREDENTIAL_NAME = /^(?!.*AUTHOR).*(?:TOKEN|KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH)/i;
 
 export function safeEnv(extra = {}, base = process.env) {
   const env = {};
@@ -21,7 +22,8 @@ function killTree(pid, onDone) {
     return;
   }
   if (process.platform === 'win32') {
-    const killer = spawn('taskkill', ['/PID', String(pid), '/T', '/F'], {
+    const taskkill = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
+    const killer = spawn(taskkill, ['/PID', String(pid), '/T', '/F'], {
       stdio: 'ignore',
       windowsHide: true,
     });
@@ -110,7 +112,7 @@ export function run(command, args = [], { cwd, env, input, timeoutMs } = {}) {
       closeFallback = setTimeout(() => {
         destroyStreams();
         finish(exitCode, timedOut ? 'timed out' : null);
-      }, 150);
+      }, 1000);
     });
 
     child.once('close', (code) => {
