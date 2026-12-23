@@ -261,7 +261,7 @@
     choose(Math.max(0, explained), false);
     const settle = () => moveMarker(marker, buttons[chosen]);
     window.addEventListener('resize', settle);
-    document.fonts?.ready.then(settle);
+    document.fonts?.ready.then(settle).catch(() => { /* the marker then keeps its first place */ });
     window.addEventListener('afterprint', () => choose(chosen, false));
 
     const openFromHash = () => {
