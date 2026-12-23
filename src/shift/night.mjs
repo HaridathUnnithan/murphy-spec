@@ -14,6 +14,7 @@ export function createNight({ config, crew, gatekeeper, report, sleep, now = Dat
   let lastError;
 
   const isOver = () => now() >= endsAt;
+  const sleepUntilEnd = (ms) => sleep(Math.max(0, Math.min(ms, endsAt - now())));
 
   const log = (event, detail) => {
     crew.events.emit('runner', null, event, { detail });
@@ -62,7 +63,7 @@ export function createNight({ config, crew, gatekeeper, report, sleep, now = Dat
     }
   };
 
-  const durable = createDurable({ config, handlers, sleep, isOver, now, ...options });
+  const durable = createDurable({ config, handlers, sleep: sleepUntilEnd, isOver, now, ...options });
 
   const step = async (agent, issue, attempt, extra) => {
     doing = `Working on #${issue.number}: ${agent}`;

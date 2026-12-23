@@ -48,6 +48,7 @@ export function createGitHub(config, { fetchImpl = fetch, retryDelayMs = 1000 } 
     };
 
     let tries = 0;
+    let renewed = false;
     while (tries <= 2) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), config.apiTimeoutMs || 60000);
@@ -67,6 +68,14 @@ export function createGitHub(config, { fetchImpl = fetch, retryDelayMs = 1000 } 
         }
 
         if (response.ok) return { ok: true, status: response.status, data };
+
+        // The token can expire while it is kept. Ask gh for a new one, once per request.
+        if (response.status === 401 && !renewed && !config.githubToken) {
+          renewed = true;
+          asked = null;
+          headers.Authorization = `token ${await getToken()}`;
+          continue;
+        }
 
         const errorMsg = data.message || 'Unknown error';
         const error = new Error(`GitHub API error ${response.status}: ${errorMsg}`);

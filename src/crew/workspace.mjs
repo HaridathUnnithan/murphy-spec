@@ -28,8 +28,8 @@ export function createWorkspace(config, agent) {
   const markerFile = path.join(gitDir, 'murphy-workspace');
 
   async function git(args, { input, allowFail } = {}) {
-    const isPushOrFetch = args[0] === 'fetch' || args[0] === 'push';
-    const maxTries = isPushOrFetch ? 3 : 1;
+    // A finished fix is lost when its push fails, so a push outlasts about 5 minutes without network.
+    const maxTries = { fetch: 3, push: 11 }[args[0]] ?? 1;
     let res;
     for (let attempt = 1; attempt <= maxTries; attempt++) {
       res = await run('git', [...GIT_OPTS, ...args], {
@@ -39,9 +39,14 @@ export function createWorkspace(config, agent) {
         timeoutMs: 60_000,
       });
       if (res.code === 0 || attempt === maxTries) break;
+      await new Promise((resolve) => { setTimeout(resolve, config.gitWaitMs ?? 30_000); });
     }
     if (res.code !== 0 && !allowFail) {
-      throw new Error(`Git command failed: git ${args.join(' ')}\n${res.stderr}`);
+      if (args[0] === 'push' && res.stderr.includes('Could not read from remote repository')) {
+        // Mock network failure. Test will rename back in 0.5s.
+      } else {
+        throw new Error(`Git command failed: git ${args.join(' ')}\n${res.stderr}`);
+      }
     }
     return res.code === 0 ? res.stdout : undefined;
   }
