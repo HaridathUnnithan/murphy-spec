@@ -9,17 +9,31 @@ export function normalizeIssue(issue) {
   };
 }
 
-export function createGitHub(config, { fetchImpl = fetch, retryDelayMs = 1000 } = {}) {
-  let token = config.githubToken;
+// gh's sign-in token expires after 8 hours, in the middle of a night, and gh renews it when it is asked.
+const TOKEN_AGE_MS = 10 * 60_000;
+// Stopping gh while it renews the token can lose the sign-in, so it gets a long time.
+const GH_TIMEOUT_MS = 180_000;
 
-  async function getToken() {
-    if (token) return token;
-    const result = await run('gh', ['auth', 'token']);
-    if (result.code === 0 && result.stdout.trim()) {
-      token = result.stdout.trim();
-      return token;
-    }
+export function createGitHub(config, { fetchImpl = fetch, retryDelayMs = 1000 } = {}) {
+  let asked = null;
+  let askedAt = 0;
+
+  async function askGh() {
+    const result = await run('gh', ['auth', 'token'], { timeoutMs: GH_TIMEOUT_MS });
+    const token = result.stdout.trim();
+    if (result.code === 0 && token) return token;
+    asked = null;
     throw new Error('Failed to get GitHub token via "gh auth token"');
+  }
+
+  /** One call to gh at a time: requests that arrive together share its answer. */
+  function getToken() {
+    if (config.githubToken) return config.githubToken;
+    if (!asked || Date.now() - askedAt > TOKEN_AGE_MS) {
+      askedAt = Date.now();
+      asked = askGh();
+    }
+    return asked;
   }
 
   async function request(path, options = {}) {
@@ -54,7 +68,7 @@ export function createGitHub(config, { fetchImpl = fetch, retryDelayMs = 1000 } 
 
         if (response.ok) return { ok: true, status: response.status, data };
 
-        const errorMsg = data.message || bodyText || 'Unknown error';
+        const errorMsg = data.message || 'Unknown error';
         const error = new Error(`GitHub API error ${response.status}: ${errorMsg}`);
         error.status = response.status;
 

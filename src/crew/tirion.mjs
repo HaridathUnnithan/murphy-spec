@@ -59,7 +59,7 @@ export function extractJson(text, key) {
   return undefined;
 }
 
-const RATE_LIMIT_REGEX = /provider retry \d+|provider was being retried|429|503|rate limit|quota|high demand|overloaded/i;
+const RATE_LIMIT_REGEX = /provider retry \d+|provider was being retried|\b(?:429 Too Many|503 Service)|rate limit|quota|high demand|overloaded/i;
 
 export function readRun(result) {
   const { code, stdout, stderr, timedOut, durationMs } = result;
@@ -83,7 +83,7 @@ export function readRun(result) {
   const didNotSucceed = !ok;
   const rateLimited = didNotSucceed && (RATE_LIMIT_REGEX.test(stderr) || RATE_LIMIT_REGEX.test(error));
   const timedOutFinal = !rateLimited && (timedOut || (code === 143));
-  const unavailable = code === 75 || rateLimited || (code === null && !timedOut) || status === 'failed';
+  const unavailable = didNotSucceed && !timedOutFinal && (rateLimited || status !== 'incomplete');
 
   return { ok, text, timedOut: timedOutFinal, unavailable, rateLimited, error, durationMs };
 }

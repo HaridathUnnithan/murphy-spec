@@ -93,11 +93,10 @@ export function createFix({ config, tirion, fixer = tirion, github, memory, even
       { cwd: workspace.root, mode: 'build' }
     );
     if (answer.unavailable) throw new Error(answer.error);
-    if (answer.ok) {
-      return check(job);
-    }
-    await workspace.undo(await workspace.changedFiles());
-    return { ok: false, problem: `The last run did not finish: ${answer.error}` };
+    // A run that hits its limit may still have written a good fix, so the edits are always checked.
+    const result = await check(job);
+    if (result.ok || answer.ok) return result;
+    return { ok: false, problem: `The last run did not finish: ${answer.error}\n${result.problem}` };
   }
 
   async function commitAndPush(job, files) {
@@ -113,7 +112,7 @@ export function createFix({ config, tirion, fixer = tirion, github, memory, even
   async function repair(job, state, log) {
     await checkout(job);
     const issueText = [job.issue.title, job.issue.body, ...(job.sonarLines || [])].join(' ');
-    job.lessons = await memory.recall(issueText);
+    job.lessons = await memory.recall(issueText).catch(() => []);
     
     const first = await oneRound(job);
     const result = first.ok ? first : await oneRound(job, first.problem);

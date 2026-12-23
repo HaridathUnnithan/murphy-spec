@@ -16,7 +16,7 @@ export function createDetective({ config, tirion, github, memory, events, worksp
 
     async function askOnce(prompt, output = '') {
       const response = await tirion.ask(prompt, { mode: 'build', cwd: workspace.root });
-      if (!response.ok) throw new Error(response.error || 'Tirion failed');
+      if (response.unavailable) throw new Error(response.error || 'Tirion failed');
 
       const parsed = parseHypotheses(response.text);
       if (parsed.length > 0) hypotheses = parsed;
@@ -104,7 +104,7 @@ export function createDetective({ config, tirion, github, memory, events, worksp
       const reportText = `${issue.title}: ${issue.body ?? ""}`.replace(/\s+/g, ' ').trim().slice(0, 500);
       emit('issue_received', { detail: reportText });
 
-      const lessons = await memory.recall(issue.title + ' ' + issue.body);
+      const lessons = await memory.recall(issue.title + ' ' + issue.body).catch(() => []);
       emit('memory_recalled', { detail: `${lessons.length} lessons` });
 
       let caseFileObj;

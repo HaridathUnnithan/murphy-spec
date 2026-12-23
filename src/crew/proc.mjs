@@ -27,6 +27,7 @@ function killTree(pid, onDone) {
       stdio: 'ignore',
       windowsHide: true,
     });
+    setTimeout(onDone, 10_000).unref();
     killer.once('error', onDone);
     killer.once('close', onDone);
     return;

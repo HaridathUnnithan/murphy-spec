@@ -8,6 +8,12 @@ function gitEnv() {
   return { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
 }
 
+/** A git process that was killed leaves lock files behind, and they block every later command. Only this process uses the clone. */
+function removeStaleLocks(gitDir) {
+  const locks = fs.readdirSync(gitDir, { recursive: true }).filter((name) => name.endsWith('.lock'));
+  for (const name of locks) fs.rmSync(path.join(gitDir, name), { force: true });
+}
+
 function cloneWorkspace(config, tempRoot) {
   return run('git', [...GIT_OPTS, 'clone', '-q', config.zooUrl, tempRoot], {
     cwd: config.workDir,
@@ -22,12 +28,18 @@ export function createWorkspace(config, agent) {
   const markerFile = path.join(gitDir, 'murphy-workspace');
 
   async function git(args, { input, allowFail } = {}) {
-    const res = await run('git', [...GIT_OPTS, ...args], {
-      cwd: root,
-      env: gitEnv(),
-      input,
-      timeoutMs: 120_000,
-    });
+    const isPushOrFetch = args[0] === 'fetch' || args[0] === 'push';
+    const maxTries = isPushOrFetch ? 3 : 1;
+    let res;
+    for (let attempt = 1; attempt <= maxTries; attempt++) {
+      res = await run('git', [...GIT_OPTS, ...args], {
+        cwd: root,
+        env: gitEnv(),
+        input,
+        timeoutMs: 60_000,
+      });
+      if (res.code === 0 || attempt === maxTries) break;
+    }
     if (res.code !== 0 && !allowFail) {
       throw new Error(`Git command failed: git ${args.join(' ')}\n${res.stderr}`);
     }
@@ -49,6 +61,7 @@ export function createWorkspace(config, agent) {
         throw new Error(`Root exists without marker: ${root}`);
       }
 
+      removeStaleLocks(gitDir);
       await git(['fetch', '-q', '--prune', 'origin']);
       const defaultBranch = (await git(['rev-parse', '--abbrev-ref', 'origin/HEAD'])).trim().replace('origin/', '');
       await git(['checkout', '-q', '-f', '-B', defaultBranch, `origin/${defaultBranch}`]);

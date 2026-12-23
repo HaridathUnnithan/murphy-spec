@@ -23,7 +23,8 @@ export function readJson(file) {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (err) {
-    if (err.code === 'ENOENT') return undefined;
+    // A power cut can leave a damaged file. It counts as missing, so the work is done again.
+    if (err.code === 'ENOENT' || err instanceof SyntaxError) return undefined;
     throw err;
   }
 }
@@ -31,7 +32,7 @@ export function readJson(file) {
 export function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, { encoding: 'utf8', flush: true });
 
   const maxAttempts = process.platform === 'win32' ? 5 : 1;
   try {
