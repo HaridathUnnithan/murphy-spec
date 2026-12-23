@@ -25,6 +25,10 @@ export function loadConfig(env = process.env, overrides = {}) {
   const runDir = path.join(runsDir, runId);
   const stateDir = path.join(runDir, 'state');
 
+  const splitModels = (val) => (val || '').split(',').map((m) => m.trim()).filter((m) => m.length > 0);
+  const tirionModels = splitModels(env.MURPHY_TIRION_MODEL);
+  const tirionFixModels = env.MURPHY_TIRION_FIX_MODEL ? splitModels(env.MURPHY_TIRION_FIX_MODEL) : tirionModels;
+
   return {
     root,
     runsDir,
@@ -34,19 +38,20 @@ export function loadConfig(env = process.env, overrides = {}) {
     runDir,
     stateDir,
     eventsFile: path.join(runDir, 'events.jsonl'),
-    memoryFile: env.MURPHY_MEMORY_FILE || path.join(root, 'memory.json'),
+    memoryFile: path.join(root, 'omega-memory.db'),
     zooRepo,
     zooUrl: env.MURPHY_ZOO_URL || `https://github.com/${zooRepo}.git`,
     githubToken: env.GITHUB_TOKEN || env.GH_TOKEN || '',
     python: env.MURPHY_PYTHON || 'python',
-    tirion: env.MURPHY_TIRION || 'tirion',
+    tirionCommand: env.MURPHY_TIRION || 'tirion',
     tirionProfile: env.MURPHY_TIRION_PROFILE || undefined,
-    tirionModel: env.MURPHY_TIRION_MODEL || undefined,
+    tirionModels,
+    tirionFixModels,
     tirionMaxRequests: parseIntOr(env.MURPHY_TIRION_MAX_REQUESTS, 25),
-    apiTimeoutMs: parseIntOr(env.MURPHY_API_TIMEOUT_MS, 60_000),
-    tirionTimeoutMs: parseIntOr(env.MURPHY_TIRION_TIMEOUT_MS, 180_000),
-    runs: parseIntOr(env.MURPHY_RUNS, 5),
-    runGapMs: parseIntOr(env.MURPHY_RUN_GAP_MS, 1_000),
+    apiTimeoutMs: 60_000,
+    tirionTimeoutMs: 180_000,
+    runs: 5,
+    runGapMs: 1_000,
     ...overrides,
   };
 }
