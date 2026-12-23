@@ -36,6 +36,7 @@ export function createWorkspace(config, agent) {
 
   return {
     root,
+    git,
     async prepare() {
       if (!fs.existsSync(root)) {
         const tempRoot = `${root}.new-${process.pid}-${Date.now()}`;

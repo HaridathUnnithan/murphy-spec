@@ -29,7 +29,6 @@ export function createDetective({ config, tirion, github, memory, events, worksp
         return { hypotheses, testText: '', result: null, problem: `You did not write ${repro_test}.` };
       }
 
-      emit('repro_test_written', { detail: repro_test });
       const testText = fs.readFileSync(path.join(workspace.root, repro_test), 'utf8');
       const testResult = await pytest.repeat(workspace.root, repro_test, config.runs ?? 5);
 
@@ -41,12 +40,19 @@ export function createDetective({ config, tirion, github, memory, events, worksp
       return { hypotheses, testText, result: testResult, problem: undefined };
     }
 
-    let attempt1 = await askOnce(prompts.investigate(issue, lessons));
-    emit('hypotheses_ready', { detail: `${hypotheses.length} hypotheses` });
-    if (!attempt1.problem) return { hypotheses: attempt1.hypotheses, testText: attempt1.testText, result: attempt1.result };
+    const attempt1 = await askOnce(prompts.investigate(issue, lessons));
+    if (!attempt1.problem) {
+      emit('hypotheses_ready', { detail: `${hypotheses.length} hypotheses` });
+      emit('repro_test_written', { detail: repro_test });
+      return { hypotheses: attempt1.hypotheses, testText: attempt1.testText, result: attempt1.result };
+    }
 
-    let attempt2 = await askOnce(prompts.reproAgain(issue, lessons, attempt1.problem), attempt1.result?.output?.slice(-3000));
-    if (!attempt2.problem) return { hypotheses: attempt2.hypotheses, testText: attempt2.testText, result: attempt2.result };
+    const attempt2 = await askOnce(prompts.reproAgain(issue, lessons, attempt1.problem, (attempt1.result?.output ?? '').slice(-3000)));
+    if (!attempt2.problem) {
+      emit('hypotheses_ready', { detail: `${hypotheses.length} hypotheses` });
+      emit('repro_test_written', { detail: repro_test });
+      return { hypotheses: attempt2.hypotheses, testText: attempt2.testText, result: attempt2.result };
+    }
 
     throw new Error(`No usable repro test: ${attempt2.problem}`);
   }
@@ -55,18 +61,19 @@ export function createDetective({ config, tirion, github, memory, events, worksp
     const { runs, failures } = result;
     if (runs > 0 && failures === runs) return { verdict: 'confirmed', event: { name: 'repro_confirmed', detail: `Test failed ${runs}/${runs} runs` } };
     if (failures > 0) return { verdict: 'intermittent', event: { name: 'repro_intermittent', detail: `Test failed ${failures}/${runs} runs` } };
-    return { verdict: 'unverified', event: { name: 'repro_unverified' } };
+    return { verdict: 'unverified', event: { name: 'repro_unverified', detail: `Test failed 0/${runs} runs` } };
   }
 
-  function buildCaseFile(issue, hypotheses, testFile, result, verdict) {
+  function buildCaseFile(issue, hypotheses, result, verdict) {
     const issueNum = issue.number;
     const runs = result.runs;
     const failures = result.failures;
+    const repro_test = `tests/repro/test_issue_${issueNum}.py`;
     return {
       issue: issueNum,
       title: issue.title,
       hypotheses,
-      repro_test: testFile,
+      repro_test,
       runs,
       failures,
       verdict,
@@ -89,12 +96,13 @@ export function createDetective({ config, tirion, github, memory, events, worksp
     }
 
     try {
-      let state = readState(config, issueNum);
+      const state = readState(config, issueNum);
       if (state && state.verdict) {
         return { ok: true, verdict: state.verdict, caseFile: state.caseFile, resumed: true };
       }
 
-      emit('issue_received');
+      const reportText = `${issue.title}: ${issue.body ?? ""}`.replace(/\s+/g, ' ').trim().slice(0, 500);
+      emit('issue_received', { detail: reportText });
 
       const lessons = await memory.recall(issue.title + ' ' + issue.body);
       emit('memory_recalled', { detail: `${lessons.length} lessons` });
@@ -109,19 +117,19 @@ export function createDetective({ config, tirion, github, memory, events, worksp
         const { hypotheses, testText, result } = reproData;
         const judgment = judge(result);
         const verdict = judgment.verdict;
+        const repro_test = `tests/repro/test_issue_${issueNum}.py`;
 
-      if (verdict === 'unverified') {
-        const comment = comments.unverified(issue, { hypotheses, runs: result.runs });
-        const { url } = await github.commentOnce(issueNum, comment.marker, comment.text);
-        emit('repro_unverified', { link: url ?? issueUrl });
-      } else {
+        if (verdict === 'unverified') {
+          const comment = comments.unverified(issue, { hypotheses, runs: result.runs });
+          const { url } = await github.commentOnce(issueNum, comment.marker, comment.text);
+          emit('repro_unverified', { detail: judgment.event.detail, link: url ?? issueUrl });
+        } else {
           emit(judgment.event.name, { detail: judgment.event.detail });
         }
 
         const head = await workspace.head();
-        const repro_test = `tests/repro/test_issue_${issueNum}.py`;
         const caseFilePath = path.join(config.casesDir, `issue-${issueNum}.json`);
-        caseFileObj = buildCaseFile(issue, hypotheses, repro_test, result, verdict);
+        caseFileObj = buildCaseFile(issue, hypotheses, result, verdict);
 
         writeJson(caseFilePath, caseFileObj);
 

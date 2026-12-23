@@ -13,10 +13,8 @@ function defaultRunId() {
 
 export function loadConfig(env = process.env, overrides = {}) {
   const root = overrides.root ?? (env.MURPHY_ROOT || process.cwd());
-  const zooRepo = overrides.zooRepo ?? env.MURPHY_ZOO_REPO;
-  if (!zooRepo) {
-    throw new Error('MURPHY_ZOO_REPO is required (expected owner/repo)');
-  }
+  const zooRepo = overrides.zooRepo ?? env.MURPHY_ZOO_REPO ?? '';
+  const zooUrl = env.MURPHY_ZOO_URL || (zooRepo ? `https://github.com/${zooRepo}.git` : '');
 
   const runId = overrides.runId ?? (env.MURPHY_RUN_ID || defaultRunId());
   const runsDir = path.join(root, 'runs');

@@ -8,9 +8,11 @@ import { createPytest } from './pytest.mjs';
 import { createPrompts } from './prompts.mjs';
 import { createComments } from './comments.mjs';
 import { createDetective } from './detective.mjs';
+import { createFix } from './surgeon.mjs';
 
 export function createCrew(overrides = {}) {
   const config = overrides.config ?? loadConfig();
+  if (!config.zooRepo) throw new Error('MURPHY_ZOO_REPO is required (expected owner/repo)');
   const events = overrides.events ?? createEvents(config);
   const tirion = overrides.tirion ?? createTirion(config);
   const github = overrides.github ?? createGitHub(config);
@@ -22,9 +24,9 @@ export function createCrew(overrides = {}) {
 
   const investigate = createDetective({ config, tirion, github, memory, events, workspace, pytest, prompts, comments });
 
-  const fix = async () => {
-    return { ok: false, needsHuman: false, retryable: false, error: 'not built yet' };
-  };
+  const surgeonWorkspace = overrides.surgeonWorkspace ?? createWorkspace(config, 'surgeon');
+  const fixer = overrides.fixer ?? overrides.tirion ?? createTirion({ ...config, tirionModels: config.tirionFixModels });
+  const fix = createFix({ config, tirion, fixer, github, memory, events, workspace: surgeonWorkspace, pytest, prompts, comments });
 
   return { config, tirion, github, memory, events, investigate, fix };
 }
