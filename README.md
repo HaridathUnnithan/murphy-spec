@@ -13,9 +13,9 @@ Built by Team Semicolon for the WeMakeDevs Night Shift hackathon.
 
 ## AI tools used
 
-- Tirion (Sonar)
-- Omega (Future AGI)
-- Claude Code (Anthropic), used for repository setup and first drafts
+- Tirion (Sonar): main coding agent, writes the modules
+- Omega (Future AGI): runs the agent crew
+- Claude (Anthropic): helper tool for repository setup, specs and acceptance tests
 
 ## License
 
