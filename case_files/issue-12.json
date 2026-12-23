@@ -1,0 +1,43 @@
+{
+  "issue": 12,
+  "title": "Item hold says expired straight away (sometimes)",
+  "hypotheses": [
+    "Rounding truncation or floating-point timing quantization in start_hold vs is_active causes started_tick to occasionally be evaluated ahead of current  finish time, making age >= HOLD_SECONDS * TICKS_PER_SECOND instantly.",
+    "Time measurement discrepancy between start_hold and is_active using separate time.time() calls when elapsed time is 0."
+  ],
+  "repro_test": "tests/repro/test_issue_12.py",
+  "runs": 5,
+  "failures": 1,
+  "verdict": "intermittent",
+  "confidence": 0.2,
+  "timeline": [
+    {
+      "step": 1,
+      "what": "The test invokes start_hold(\"ITEM-1\") to create a new stock hold.",
+      "evidence": "tests/repro/test_issue_12.py:7"
+    },
+    {
+      "step": 2,
+      "what": "start_hold computes the started_tick using round(now * TICKS_PER_SECOND).",
+      "evidence": "shop/holds.py:19"
+    },
+    {
+      "step": 3,
+      "what": "The test immediately calls is_active(hold) to verify the hold is active right away.",
+      "evidence": "tests/repro/test_issue_12.py:8"
+    },
+    {
+      "step": 4,
+      "what": "is_active evaluates the current time using int(now * TICKS_PER_SECOND).",
+      "evidence": "shop/holds.py:25"
+    },
+    {
+      "step": 5,
+      "what": "Due to the mismatch between round() in start_hold and int() in is_active (or time progression), the calculated age falls outside the 0 <= age range, returning False and causing the assertion to fail.",
+      "evidence": "shop/holds.py:26"
+    }
+  ],
+  "fix_pr": "https://github.com/HaridathUnnithan/bug-zoo/pull/13",
+  "gate": "passed",
+  "status": "merged"
+}

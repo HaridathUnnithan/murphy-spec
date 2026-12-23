@@ -1,0 +1,17 @@
+{
+  "issue": 14,
+  "title": "Charged for something I removed from my cart",
+  "hypotheses": [
+    "The remove method in Cart filters items by name, but somehow leaves the item's quantities or  line totals included in subtotal or totals calculation if items list reference is stale or re-assigned incorrectly.",
+    "The cart total calculation caches or incorrectly sums items after removal due to float or decimal reference issues."
+  ],
+  "repro_test": "tests/repro/test_issue_14.py",
+  "runs": 5,
+  "failures": 0,
+  "verdict": "unverified",
+  "confidence": 0,
+  "timeline": [],
+  "fix_pr": null,
+  "gate": null,
+  "status": "unverified"
+}

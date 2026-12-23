@@ -1,0 +1,33 @@
+{
+  "issue": 8,
+  "title": "Discount seems too big on some orders",
+  "hypotheses": [
+    "The cart allows applying the same coupon code multiple times without checking if it is already present in the cart's coupons list.",
+    "Different coupon types can be combined, but the same coupon code can be added repeatedly, causing the discount to stack incorrectly."
+  ],
+  "repro_test": "tests/repro/test_issue_8.py",
+  "runs": 5,
+  "failures": 5,
+  "verdict": "confirmed",
+  "confidence": 0.95,
+  "timeline": [
+    {
+      "step": 1,
+      "what": "Cart.apply_coupon normalizes and checks if the coupon is known, then appends it to self.coupons and returns True.",
+      "evidence": "shop/cart.py:40"
+    },
+    {
+      "step": 2,
+      "what": "A second call to Cart.apply_coupon appends the same coupon again without checking if it was already applied, returning True instead of False.",
+      "evidence": "shop/cart.py:45"
+    },
+    {
+      "step": 3,
+      "what": "The test asserts that applying the coupon a second time returns False, which fails because the method returned True.",
+      "evidence": "tests/repro/test_issue_8.py:14"
+    }
+  ],
+  "fix_pr": "https://github.com/HaridathUnnithan/bug-zoo/pull/10",
+  "gate": "passed",
+  "status": "merged"
+}

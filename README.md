@@ -82,7 +82,7 @@ The last command writes `sample-report.html`, a morning report with made-up data
 
 ### Start a shift
 
-**1. Prepare the repository that the crew will work on.** Ours is [bug-zoo](https://github.com/HaridathUnnithan/bug-zoo), a small Python shop library. Use one that you can push to, with:
+**1. Prepare the repository that the crew will work on.** Ours is [bug-zoo](https://github.com/HaridathUnnithan/bug-zoo), a small Python shop library with bugs that we put in on purpose. Use one that you can push to, with:
 
 - a `README.md` that describes the right behaviour, because the Detective judges reports by it
 - tests that run with pytest
@@ -136,7 +136,7 @@ If it says that a shift is already running, end the leftover Node.js process fir
 
 ### Tests before the shift
 
-On 23 December 2026, the crew took three real issues in bug-zoo from report to merge. All three passed the Quality Gate on the first attempt.
+On 23 December 2026, the crew took three issues in bug-zoo from report to merge. All three passed the Quality Gate on the first attempt.
 
 | Pull request | What the test showed |
 |---|---|
@@ -163,7 +163,33 @@ The Detective's work was not repeated, and the log shows one case comment, one p
 
 ### The 6-hour shift
 
-The shift started on 23 December 2026 at 4:26 PM IST and is planned to end at about 10:32 PM, with 5 bug reports. Its results and its log will be added here when it is over.
+The crew ran without help on 23 December 2026 from 4:26:29 PM to 10:32:31 PM IST, which is 6 hours and 6 minutes. A script opened 5 bug reports in that time: two at the start, then one every 90 minutes. The crew merged 3 fixes and left 2 reports for people.
+
+| Issue | Failed test runs | Quality Gate | Outcome | Evidence |
+|---|---|---|---|---|
+| [8](https://github.com/HaridathUnnithan/bug-zoo/issues/8) Discount seems too big on some orders | 5 of 5 | Passed on the first attempt | Merged in [pull request 10](https://github.com/HaridathUnnithan/bug-zoo/pull/10), 3 min 9 s after pickup | [case file](case_files/issue-8.json) |
+| [9](https://github.com/HaridathUnnithan/bug-zoo/issues/9) Gift vouchers don't work at checkout | 5 of 5 | Passed on the first attempt | Merged in [pull request 11](https://github.com/HaridathUnnithan/bug-zoo/pull/11), 3 min 39 s after pickup | [case file](case_files/issue-9.json) |
+| [12](https://github.com/HaridathUnnithan/bug-zoo/issues/12) Item hold says expired straight away (sometimes) | 1 of 5, so intermittent | Passed on the first attempt | Merged in [pull request 13](https://github.com/HaridathUnnithan/bug-zoo/pull/13), 2 min 22 s after pickup | [case file](case_files/issue-12.json) |
+| [14](https://github.com/HaridathUnnithan/bug-zoo/issues/14) Charged for something I removed from my cart | 0 of 5 | Not reached | Not reproduced. The crew asked for details and changed no code | [case file](case_files/issue-14.json) |
+| [15](https://github.com/HaridathUnnithan/bug-zoo/issues/15) Order page and invoice don't agree | 5 of 5 | Not reached | Proven, then handed to a person | [case file](case_files/issue-15.json) |
+
+**Evidence:** the [run log](runs/night-2026-12-23/events.jsonl) has 76 lines, never more than about 15 minutes apart, and shows no restart. There is also the [morning report](morning-report.html) (download it and open it in a browser) and its [short summary](morning-summary.txt).
+
+**Why issue 15 needs a person.** For the same three items, the order page shows ₹35.52 and the invoice ₹35.51, because they round the tax differently. The crew's last fix broke an existing invoice test that expects 35.51, so nothing was pushed or merged. Somebody has to decide which rounding is right.
+
+**What went wrong**
+
+- The crew found no fix for issue 15 that passes all tests. The reason it wrote into the report is raw test output, which is hard to read.
+- The laptop lost mains power briefly at 5:03, 5:09 and 6:23 PM and ran on its battery. The shift went on.
+
+**What this run doesn't show**
+
+- No fix failed the Quality Gate. The retry after a failed gate is built and tested, but it was not needed in this run.
+- Omega Memory held only notes about fixes that passed. So we can't say that a lesson from SonarQube helped a later fix.
+- Issue 12 failed only some of the time, so five passing runs prove less there than for the other bugs. The code change itself is right: both times are now rounded the same way.
+- Five reports are a small sample, and working on them took about 16 minutes in all. The rest of the time, the crew waited for new reports.
+
+**About the bugs.** We put the bugs into bug-zoo on purpose and wrote the reports ourselves, with Claude's help, in the vague words that users often choose. Issue 14 describes something that works correctly, to see whether the crew invents a bug. The crew was not told about any of this, and the answer key was never in either repository.
 
 ## Models
 

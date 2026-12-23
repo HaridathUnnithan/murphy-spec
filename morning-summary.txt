@@ -1,0 +1,7 @@
+Murphy Spec, night shift of Wednesday, 23 December 2026
+5 issues came in, 3 fixes merged, and 2 need you.
+Merged: #8 Discount seems too big on some orders https://github.com/HaridathUnnithan/bug-zoo/pull/10
+Merged: #9 Gift vouchers don't work at checkout https://github.com/HaridathUnnithan/bug-zoo/pull/11
+Merged: #12 Item hold says expired straight away (sometimes) https://github.com/HaridathUnnithan/bug-zoo/pull/13
+Needs you: #15 Order page and invoice don't agree: The full test suite fails: -35.51] ______________________ prices = ['10.03', '10.03', '10.03'], expected = '35.51' @​pytest.mark.parametrize( ("prices",… https://github.com/HaridathUnnithan/bug-zoo/issues/15
+Needs you: #14 Charged for something I removed from my cart: The crew could not reproduce this. More details from the reporter are needed. https://github.com/HaridathUnnithan/bug-zoo/issues/14

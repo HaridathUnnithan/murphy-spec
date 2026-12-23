@@ -1,0 +1,38 @@
+{
+  "issue": 15,
+  "title": "Order page and invoice don't agree",
+  "hypotheses": [
+    "Cart.tax() rounds tax per item line and sums them up, whereas invoice_total() calculates tax on the subtotal at once, leading to a 1 paisa discrepancy due to rounding   leading to a 1 paisa discrepancy on certain totals",
+    "Rounding order differences between order page total calculation and invoice total calculation"
+  ],
+  "repro_test": "tests/repro/test_issue_15.py",
+  "runs": 5,
+  "failures": 5,
+  "verdict": "confirmed",
+  "confidence": 0.95,
+  "timeline": [
+    {
+      "step": 1,
+      "what": "Cart.add converts the item price string to Decimal using to_money.",
+      "evidence": "shop/cart.py:34"
+    },
+    {
+      "step": 2,
+      "what": "Cart.tax calculates GST per item line_total and rounds each individually.",
+      "evidence": "shop/cart.py:55"
+    },
+    {
+      "step": 3,
+      "what": "Cart.total sums subtotal and item-level rounded taxes, yielding 35.52.",
+      "evidence": "shop/cart.py:59"
+    },
+    {
+      "step": 4,
+      "what": "invoice_total calculates GST once on the combined subtotal and rounds it, yielding 35.51.",
+      "evidence": "shop/invoices.py:11"
+    }
+  ],
+  "fix_pr": null,
+  "gate": null,
+  "status": "needs-human"
+}

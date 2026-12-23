@@ -1,0 +1,43 @@
+{
+  "issue": 9,
+  "title": "Gift vouchers don't work at checkout",
+  "hypotheses": [
+    "TOKEN_PATTERN in shop/vouchers.py requires exactly 8 letters or digits after the dash, but new_voucher_token generates 6 characters instead of 8.",
+    "Gift voucher token validation uses an incorrect regex or character length requirement compared to the token generator."
+  ],
+  "repro_test": "tests/repro/test_issue_9.py",
+  "runs": 5,
+  "failures": 5,
+  "verdict": "confirmed",
+  "confidence": 0.95,
+  "timeline": [
+    {
+      "step": 1,
+      "what": "The test invokes new_voucher_token('Diwali') to generate a gift voucher token for the campaign.",
+      "evidence": "tests/repro/test_issue_9.py:7"
+    },
+    {
+      "step": 2,
+      "what": "new_voucher_token strips and uppercases the campaign name into the prefix 'DIWALI'.",
+      "evidence": "shop/vouchers.py:13"
+    },
+    {
+      "step": 3,
+      "what": "new_voucher_token appends a dash and 6 random characters from TOKEN_ALPHABET, producing a token like 'DIWALI-SPMLTH'.",
+      "evidence": "shop/vouchers.py:16"
+    },
+    {
+      "step": 4,
+      "what": "The test passes the generated token to is_valid_token(token).",
+      "evidence": "tests/repro/test_issue_9.py:8"
+    },
+    {
+      "step": 5,
+      "what": "is_valid_token checks the token against TOKEN_PATTERN, which requires exactly 8 characters after the dash, but only 6 were generated, causing the validation to fail.",
+      "evidence": "shop/vouchers.py:7"
+    }
+  ],
+  "fix_pr": "https://github.com/HaridathUnnithan/bug-zoo/pull/11",
+  "gate": "passed",
+  "status": "merged"
+}
