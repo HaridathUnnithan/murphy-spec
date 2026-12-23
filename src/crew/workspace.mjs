@@ -1,0 +1,90 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { run } from './proc.mjs';
+
+const queues = new Map();
+const GIT_OPTS = ['-c', 'core.autocrlf=false', '-c', 'core.quotepath=false'];
+const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
+
+function cloneWorkspace(config, tempRoot) {
+  return run('git', [...GIT_OPTS, 'clone', '-q', config.zooUrl, tempRoot], {
+    cwd: config.workDir,
+    env: GIT_ENV,
+    timeoutMs: 120_000,
+  });
+}
+
+export function createWorkspace(config, agent) {
+  const root = path.join(config.workDir, agent);
+  const gitDir = path.join(root, '.git');
+  const markerFile = path.join(gitDir, 'murphy-workspace');
+
+  async function git(args, { input, allowFail } = {}) {
+    const res = await run('git', [...GIT_OPTS, ...args], {
+      cwd: root,
+      env: GIT_ENV,
+      input,
+      timeoutMs: 120_000,
+    });
+    if (res.code !== 0 && !allowFail) {
+      throw new Error(`Git command failed: git ${args.join(' ')}\n${res.stderr}`);
+    }
+    return res.code === 0 ? res.stdout : undefined;
+  }
+
+  return {
+    root,
+    async prepare() {
+      if (!fs.existsSync(root)) {
+        const tempRoot = `${root}.new-${process.pid}-${Date.now()}`;
+        fs.mkdirSync(path.dirname(tempRoot), { recursive: true });
+        const res = await cloneWorkspace(config, tempRoot);
+        if (res.code !== 0) throw new Error(`Clone failed: ${res.stderr}`);
+        fs.writeFileSync(markerFile, 'verified');
+        fs.renameSync(tempRoot, root);
+      } else if (!fs.existsSync(markerFile)) {
+        throw new Error(`Root exists without marker: ${root}`);
+      }
+
+      await git(['fetch', '-q', '--prune', 'origin']);
+      const defaultBranch = (await git(['rev-parse', '--abbrev-ref', 'origin/HEAD'])).trim().replace('origin/', '');
+      await git(['checkout', '-q', '-f', '-B', defaultBranch, `origin/${defaultBranch}`]);
+      await git(['reset', '-q', '--hard', `origin/${defaultBranch}`]);
+      await git(['clean', '-q', '-fd']);
+      return defaultBranch;
+    },
+
+    async changedFiles() {
+      const out = await git(['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all']);
+      return out.split('\0').filter(Boolean).map(line => line.slice(3));
+    },
+
+    async undo(files = []) {
+      if (files.length === 0) return;
+      for (const file of files) {
+        const existsInHead = await git(['cat-file', '-e', `HEAD:${file}`], { allowFail: true }) !== undefined;
+        if (existsInHead) {
+          await git(['checkout', '-q', 'HEAD', '--', file]);
+        } else {
+          const filePath = path.join(root, file);
+          if (fs.existsSync(filePath)) fs.rmSync(filePath, { force: true });
+        }
+      }
+    },
+
+    async show(ref, file) {
+      return await git(['show', `${ref}:${file}`], { allowFail: true });
+    },
+
+    async head() {
+      return (await git(['rev-parse', 'HEAD'])).trim();
+    },
+
+    async exclusive(task) {
+      const queue = queues.get(root) || Promise.resolve();
+      const result = queue.then(task);
+      queues.set(root, result.catch(() => {}));
+      return result;
+    }
+  };
+}
