@@ -6,9 +6,18 @@ function longDate(ms) {
 }
 import { longDate as longDateImported } from './clean.mjs';
 
+function quietHeadline(model) {
+  const count = model.events.filter(e => e.event === 'error').length;
+  if (count === 0) return 'No issue came in.';
+  return `No issue came in, and ${plural(count, 'error')} ${count === 1 ? 'was' : 'were'} logged.`;
+}
+
 export function headline(model) {
   const issues = model.issues.length;
-  if (issues === 0) return 'The log of this night is empty.';
+  if (issues === 0) {
+    if (model.events.length === 0) return 'The log of this night is empty.';
+    return quietHeadline(model);
+  }
   const merged = model.merged.length;
   let needs;
   if (model.needsYou.length === 0) {

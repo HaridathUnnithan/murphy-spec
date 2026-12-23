@@ -8,6 +8,12 @@ function parseHypotheses(text) {
   return data?.hypotheses || [];
 }
 
+function describeLessons(lessons) {
+  if (lessons.length === 0) return '0 lessons';
+  const count = lessons.length === 1 ? '1 lesson' : `${lessons.length} lessons`;
+  return `${count}: ${lessons.join(' | ')}`;
+}
+
 export function createDetective({ config, tirion, github, memory, events, workspace, pytest, prompts, comments }) {
   async function writeRepro({ issue, lessons, emit }) {
     const issueNum = issue.number;
@@ -105,7 +111,7 @@ export function createDetective({ config, tirion, github, memory, events, worksp
       emit('issue_received', { detail: reportText });
 
       const lessons = await memory.recall(issue.title + ' ' + issue.body).catch(() => []);
-      emit('memory_recalled', { detail: `${lessons.length} lessons` });
+      emit('memory_recalled', { detail: describeLessons(lessons) });
 
       let caseFileObj;
       let finalState;

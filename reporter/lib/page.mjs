@@ -122,7 +122,7 @@ function renderStats(model) {
       <strong data-count>${model.proven.length}</strong><span>Proven</span>
     </article>
     <article class="stat" data-stat="first-try" data-value="${gatesStr}">
-      <strong data-count>${gatesStr}</strong><span>First try</span>
+      <strong data-count>${gatesStr}</strong><span>Passed first try</span>
     </article>
     <article class="stat" data-stat="lessons" data-value="${model.lessons.length}">
       <strong data-count>${model.lessons.length}</strong><span>Lessons</span>
@@ -164,7 +164,7 @@ function renderCrashResume(model) {
   const outages = model.outages;
   let outageContent = '';
   if (outages.length === 0) {
-    outageContent = html`<p>The crew ran through without a restart.</p>`;
+    outageContent = html`<p>The log shows no restart.</p>`;
   } else {
     outageContent = html`
 <ul>
@@ -193,11 +193,14 @@ function renderCrashResume(model) {
     ? html`<ul>${model.repeats.map(r => html`<li>${r}</li>`)}</ul>`
     : html`<p>The log shows no pull request, case comment or merge that was repeated.</p>`;
 
+  const lastLine = model.end != null ? html`<p>The last line in the log is from ${clock(model.end)}.</p>` : '';
+
   return html`
 <section id="crash-resume" class="card-section">
   <h2>Down and back up</h2>
   ${outageContent}
   ${repeatsList}
+  ${lastLine}
 </section>`;
 }
 
@@ -249,10 +252,10 @@ function renderLessons(model) {
       const passedAttr = t.passed ? 'true' : 'false';
       return html`<li data-passed="${passedAttr}"><span aria-hidden="true">${shape}</span> #${t.issue} ${t.passed ? 'passed' : 'failed'}</li>`;
     });
-    const sentence = `First try passed: ${gates.all.passed} of ${gates.all.total}.`;
+    const sentence = `Passed first try: ${gates.all.passed} of ${gates.all.total}.`;
     let beforeAfter = '';
     if (gates.before != null && gates.after != null) {
-      beforeAfter = html`<p>Before the first lesson: ${gates.before.passed} of ${gates.before.total}. After it: ${gates.after.passed} of ${gates.after.total}. This is a small sample and no proof that the memory caused it.</p>`;
+      beforeAfter = html`<p>Before the first lesson: ${gates.before.passed} of ${gates.before.total}. After it: ${gates.after.passed} of ${gates.after.total}.</p>`;
     }
     firstTrySection = html`
 <div>
@@ -260,15 +263,29 @@ function renderLessons(model) {
   <ul class="tries">${triesHtml}</ul>
   <p>${sentence}</p>
   ${beforeAfter}
+  <p>This is a small sample and no proof that the memory caused it.</p>
 </div>`;
   }
+  const recalledSection = renderRecalled(model);
 
   return html`
 <section id="what-the-crew-learned" class="card-section">
   <h2>What the crew learned</h2>
   ${lessonsContent}
+  ${recalledSection}
   ${firstTrySection}
 </section>`;
+}
+
+function renderRecalled(model) {
+  const issuesWithRecalled = model.issues.map(issue => {
+    const lastRecalled = [...issue.events].reverse().find(e => e.event === 'memory_recalled');
+    if (!lastRecalled || !lastRecalled.detail || lastRecalled.detail.startsWith('0 ')) return null;
+    return { number: issue.number, detail: lastRecalled.detail };
+  }).filter(i => i !== null);
+
+  if (issuesWithRecalled.length === 0) return '';
+  return html`<div><h3>Recalled before work started</h3><ul>${issuesWithRecalled.map(i => html`<li>#${i.number}: ${i.detail}</li>`)}</ul></div>`;
 }
 
 function renderNightTimeline(model) {
@@ -318,7 +335,8 @@ function renderNightTimeline(model) {
     return html`<tr><td>${timeStr}</td><td>${ev.agent}</td><td>${issueRef}</td><td>${label}</td><td>${ev.detail}</td><td>${lnk}</td></tr>`;
   });
 
-  const timelineContent = lanesHtml.length > 0 ? lanesHtml : html`<p>The log is empty.</p>`;
+  const nothing = events.length === 0 ? 'The log is empty.' : 'No issue came in.';
+  const timelineContent = lanesHtml.length > 0 ? lanesHtml : html`<p>${nothing}</p>`;
 
   const fullLog = events.length === 0
     ? html`<p>The log is empty.</p>`

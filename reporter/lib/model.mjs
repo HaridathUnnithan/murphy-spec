@@ -249,7 +249,7 @@ export function buildProblems(events, issues, outages) {
       if (prevWithTime && (e.time - prevWithTime.time) > 20 * 60000) {
         const earlier = prevWithTime.time;
         const later = e.time;
-        const covered = outages.some(o => o.start <= later && (o.end ?? Infinity) >= earlier);
+        const covered = outages.some(o => o.start <= earlier && (o.end ?? Infinity) >= later);
         if (!covered) {
           problems.push({ kind: 'silence', time: earlier, issue: null, detail: `Nothing was logged from ${clock(earlier)} to ${clock(later)}`, link: '' });
         }

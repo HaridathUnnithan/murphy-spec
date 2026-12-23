@@ -369,6 +369,8 @@ table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.88rem;
+  overflow-wrap: break-word;
+  min-width: 720px;
 }
 
 th {
@@ -382,7 +384,9 @@ td {
   vertical-align: top;
 }
 
-@media (min-width: 640px) { table { min-width: 640px; } }
+td:nth-child(1), td:nth-child(2), td:nth-child(3), td:nth-child(6) {
+  white-space: nowrap;
+}
 
 summary {
   cursor: pointer;
