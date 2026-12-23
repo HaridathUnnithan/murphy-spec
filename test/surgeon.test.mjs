@@ -82,3 +82,24 @@ test('without a usable timeline from Tirion, the traceback is used', async () =>
   assert.equal((await crew.fix(ISSUE)).ok, true);
   assert.ok(crew.caseFile().timeline.some((step) => step.evidence === 'shop.py:3'));
 });
+
+test('Malayalam text survives in the test, the commit and the state', async () => {
+  const zoo = makeZoo();
+  const name = 'ഹരി';
+  const repro = `${REPRO}    assert "${name}" == "\\u0d39\\u0d30\\u0d3f"\n`;
+  const crew = makeCrew(zoo, stubTirion({ ...writesRepro, files: { [TEST_FILE]: repro } }, givesTimeline, writesFix));
+  const issue = { ...ISSUE, title: `${name} looks wrong`, body: name };
+  await crew.investigate(issue);
+  assert.equal((await crew.fix(issue)).ok, true);
+  assert.equal(zoo.show(`${BRANCH}:${TEST_FILE}`), repro);
+  assert.match(zoo.show(BRANCH), new RegExp(name));
+  assert.equal(crew.caseFile().title, issue.title);
+});
+
+test('an emptied test outside tests/repro comes back before the fix is judged', async () => {
+  const zoo = makeZoo();
+  const crew = makeCrew(zoo, stubTirion(writesRepro, givesTimeline, { files: { ...writesFix.files, 'tests/test_shop.py': '' } }));
+  await crew.investigate(ISSUE);
+  assert.equal((await crew.fix(ISSUE)).ok, true);
+  assert.match(zoo.show(`${BRANCH}:tests/test_shop.py`), /test_average/);
+});

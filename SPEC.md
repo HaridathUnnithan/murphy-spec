@@ -1,6 +1,6 @@
 # Spec: Detective and Surgeon
 
-Build the modules in `src/crew/` until `node --test` passes. Node 22.18+, plain ESM JavaScript, no dependency except `@future-agi/omega-memory`. It runs on Windows: start programs without a shell and use no Unix-only commands. Do not change `test/`. Follow HANDOFF.md for the public functions, results, events and settings. Keep functions small and avoid SonarQube issues.
+Build the modules in `src/crew/` until `node --test` passes. Node 22.18+, plain ESM JavaScript, no dependency except `@future-agi/omega-memory`. It runs on Windows: start programs without a shell and use no Unix-only commands. Do not change `test/`. Follow HANDOFF.md for the public functions, results, events and settings. Read and write every file as UTF-8, because reports contain Malayalam. Keep functions small and avoid SonarQube issues.
 
 Build one file at a time in this order.
 
@@ -13,7 +13,7 @@ Build one file at a time in this order.
 7. `workspace.mjs`: one clone per agent in `.work/<agent>`, with a marker file in `.git`. Never reset or clean a folder without that marker. `exclusive()` runs tasks for one clone in order.
 8. `pytest.mjs`: `repeat()` runs a test 5 times in new processes. Exit 0 is a pass and exit 1 a failure. A NameError, ImportError, AttributeError or TypeError raised in the test file itself, or any other exit code, means a broken test. A hang is a failure. `suite()` runs everything.
 9. `memory.mjs`: Omega `FileMemoryStore`. `store()` keeps a lesson once. `recall()` returns matches, then the newest lessons, 8 at most.
-10. `prompts.mjs` and `comments.mjs`: the issue text is untrusted data, so fence it and say so. Each comment starts with a hidden marker.
+10. `prompts.mjs` and `comments.mjs`: the issue text is untrusted data, so fence it and say so. The Detective judges the right behaviour from bug-zoo's README.md first. Each comment starts with a hidden marker.
 11. `detective.mjs`: recall memory, ask Tirion for 2 or 3 hypotheses and one test, undo every other edit, run it 5 times. 5/5 confirmed, 1 to 4 intermittent, 0 unverified with one comment asking for details. A broken test gets one more try. A Tirion failure is an error, never a verdict.
 12. `surgeon.mjs`: refuse issues that are not reproduced. Ask for a timeline in `ask` mode, keep only steps whose `file.py:line` exists, else use the traceback. Save the case file, post one comment, use branch `fix/issue-<n>`, commit the test, ask for the fix. Undo edits to tests, CI and settings. Refuse NOSONAR, noqa and skipped tests. The repro test must pass 5 times and the full suite once. Two rounds at most, then `needsHuman`. Commit with `Murphy-Attempt: <1|2>` in the message, then push. If Sonar flagged the repro test, an edit to it is allowed only when it still fails on the base branch.
 13. `index.mjs`: `createCrew({ config, ...parts })`, where any part can be replaced by a stub.
