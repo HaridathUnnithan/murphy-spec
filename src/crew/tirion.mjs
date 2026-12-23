@@ -1,3 +1,5 @@
+import path from 'node:path';
+import fs from 'node:fs';
 import { run } from './proc.mjs';
 
 export function tirionEnv(env) {
@@ -67,9 +69,11 @@ export function readRun(result) {
   let text = '';
   let status = null;
   let errorFromStdout = '';
+  let requests = 0;
   try {
     const data = JSON.parse(stdout);
     status = data.outcome?.status;
+    requests = data.model_steps ?? 0;
     ok = code === 0 && status === 'completed';
     // A run that reached its limit can still have said something useful.
     text = data.final_text || '';
@@ -84,7 +88,7 @@ export function readRun(result) {
   const timedOutFinal = !rateLimited && (timedOut || (code === 143));
   const unavailable = didNotSucceed && !timedOutFinal && (rateLimited || status !== 'incomplete');
 
-  return { ok, text, timedOut: timedOutFinal, unavailable, rateLimited, error, durationMs };
+  return { ok, text, timedOut: timedOutFinal, unavailable, rateLimited, error, durationMs, requests };
 }
 
 const pauses = new Map();
@@ -104,6 +108,17 @@ function recordRefusal(model, now) {
 
 function recordSuccess(model) {
   pauses.delete(model);
+}
+
+/** The free plan has a daily limit, so each run notes how many model requests it used. */
+function countRequests(config, { model, mode, ok, requests, durationMs }) {
+  const line = JSON.stringify({ ts: new Date().toISOString(), model, mode, ok, requests, durationMs });
+  try {
+    fs.mkdirSync(config.stateDir, { recursive: true });
+    fs.appendFileSync(path.join(config.stateDir, 'requests.jsonl'), `${line}\n`);
+  } catch (error) {
+    console.error(`Could not note the model requests: ${error.message}`);
+  }
 }
 
 export function createTirion(config, { runProcess = run, now = Date.now } = {}) {
@@ -151,6 +166,7 @@ export function createTirion(config, { runProcess = run, now = Date.now } = {}) 
           });
 
           lastResult = readRun(result);
+          countRequests(config, { model, mode, ...lastResult });
           if (lastResult.ok) {
             if (model) recordSuccess(model);
             return lastResult;

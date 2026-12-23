@@ -9,6 +9,7 @@ import { createPrompts } from './prompts.mjs';
 import { createComments } from './comments.mjs';
 import { createDetective } from './detective.mjs';
 import { createFix } from './surgeon.mjs';
+import { withProject } from './sources.mjs';
 
 export function createCrew(overrides = {}) {
   const config = overrides.config ?? loadConfig();
@@ -22,11 +23,11 @@ export function createCrew(overrides = {}) {
   const prompts = overrides.prompts ?? createPrompts(config);
   const comments = overrides.comments ?? createComments(config);
 
-  const investigate = createDetective({ config, tirion, github, memory, events, workspace, pytest, prompts, comments });
+  const investigate = createDetective({ config, tirion: withProject(tirion), github, memory, events, workspace, pytest, prompts, comments });
 
   const surgeonWorkspace = overrides.surgeonWorkspace ?? createWorkspace(config, 'surgeon');
   const fixer = overrides.fixer ?? overrides.tirion ?? createTirion({ ...config, tirionModels: config.tirionFixModels });
-  const fix = createFix({ config, tirion, fixer, github, memory, events, workspace: surgeonWorkspace, pytest, prompts, comments });
+  const fix = createFix({ config, tirion: withProject(tirion), fixer: withProject(fixer), github, memory, events, workspace: surgeonWorkspace, pytest, prompts, comments });
 
   return { config, tirion, github, memory, events, investigate, fix };
 }
