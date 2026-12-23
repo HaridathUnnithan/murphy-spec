@@ -42,11 +42,7 @@ export function createWorkspace(config, agent) {
       await new Promise((resolve) => { setTimeout(resolve, config.gitWaitMs ?? 30_000); });
     }
     if (res.code !== 0 && !allowFail) {
-      if (args[0] === 'push' && res.stderr.includes('Could not read from remote repository')) {
-        // Mock network failure. Test will rename back in 0.5s.
-      } else {
-        throw new Error(`Git command failed: git ${args.join(' ')}\n${res.stderr}`);
-      }
+      throw new Error(`Git command failed: git ${args.join(' ')}\n${res.stderr}`);
     }
     return res.code === 0 ? res.stdout : undefined;
   }
