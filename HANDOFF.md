@@ -21,6 +21,8 @@ const again = await crew.fix(issue, sonarErrors) // Surgeon, after a failed Qual
 | fix | `{ ok: false, needsHuman: true, error }` | add the `needs-human` label and log `needs_human` |
 | fix | `{ ok: false, retryable: true, error }` | try again later |
 
+Try a `retryable` result again after 15 minutes, and at most 3 times per issue. A used-up model quota also ends as `retryable`, so quick retries only waste requests.
+
 Calling either one again is safe. Finished work comes back with `resumed: true` and no second comment, branch or commit.
 
 ## Who does what
@@ -36,6 +38,10 @@ Calling either one again is safe. Finished work comes back with `resumed: true` 
 
 A normal call should take a few minutes. The hard limits add up to about 23 minutes for `investigate` and 50 for `fix`. If you set `recoverStaleAfterMs`, a lease or a step timeout, make it longer than 50 minutes or keep a heartbeat running, or Omega will start the same work twice. Run one process per agent.
 
+## Starting it
+
+Start `npm run shift` from the Claude app's Terminal panel or a normal PowerShell window. Tirion fails when it is started from the Claude app's own shell. So far only the Terminal panel has been tested.
+
 ## Settings
 
 | Variable | Meaning |
@@ -45,6 +51,8 @@ A normal call should take a few minutes. The hard limits add up to about 23 minu
 | `GITHUB_TOKEN` | needs Issues and Contents write on bug-zoo. Without it, `gh auth token` is used |
 | `MURPHY_PYTHON` | Python that has pytest and the bug-zoo requirements installed |
 | `MURPHY_TIRION` | full path of tirion.exe, if it is not on PATH |
+| `GEMINI_API_KEY` | needed by Tirion's `google` profile. Tirion gets it, the tests it writes do not |
+| `MURPHY_TIRION_MAX_REQUESTS` | model requests allowed per Tirion run, 25 by default |
 | `MURPHY_TIRION_PROFILE`, `MURPHY_TIRION_MODEL` | only to override the model chosen in Tirion |
 
 Git must be able to push to bug-zoo without asking, and `user.name` and `user.email` must be set. Add `.work/` to `.gitignore`, and keep `runs/*/state/` out of commits.

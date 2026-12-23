@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { run, safeEnv } from '../src/crew/proc.mjs';
-import { extractJson } from '../src/crew/tirion.mjs';
+import { extractJson, readRun, tirionEnv } from '../src/crew/tirion.mjs';
 import { createGitHub } from '../src/crew/github.mjs';
 import { createCrewMemory } from '../src/crew/memory.mjs';
 
@@ -27,6 +27,26 @@ test('a missing program is a result, not an exception', async () => {
 test('model-written code does not see credentials', () => {
   const env = safeEnv({}, { PATH: 'x', GITHUB_TOKEN: 'a', GEMINI_API_KEY: 'b', SONAR_TOKEN: 'c' });
   assert.deepEqual(Object.keys(env).sort(), ['PATH', 'PYTHONDONTWRITEBYTECODE', 'PYTHONUTF8']);
+});
+
+test('Tirion keeps its model key but not the GitHub and Sonar tokens', () => {
+  const env = tirionEnv({ GEMINI_API_KEY: 'b', GITHUB_TOKEN: 'a', GH_TOKEN: 'a', SONAR_TOKEN: 'c' });
+  assert.equal(env.GEMINI_API_KEY, 'b');
+  assert.deepEqual(Object.keys(env).filter((name) => name.endsWith('TOKEN')), []);
+});
+
+test('a used-up quota, a slow model and a request limit are told apart', () => {
+  const read = (code, stdout, stderr = '', timedOut = false) => {
+    const { ok, timedOut: slow, unavailable } = readRun({ code, stdout: JSON.stringify(stdout), stderr, timedOut, durationMs: 1 });
+    return { ok, slow, unavailable };
+  };
+  const cancelled = { outcome: { status: 'cancelled' } };
+  assert.deepEqual(read(0, { outcome: { status: 'completed' }, final_text: 'x' }), { ok: true, slow: false, unavailable: false });
+  assert.deepEqual(read(143, cancelled, 'tirion: provider retry 1, rate limited, retrying in 0s, quota exceeded'), { ok: false, slow: false, unavailable: true });
+  assert.deepEqual(read(143, cancelled), { ok: false, slow: true, unavailable: false });
+  assert.deepEqual(read(null, '', '', true), { ok: false, slow: true, unavailable: false });
+  assert.deepEqual(read(1, { outcome: { status: 'incomplete', reason: 'step_limit' } }), { ok: false, slow: false, unavailable: false });
+  assert.deepEqual(read(1, { outcome: { status: 'failed' }, error: 'no provider' }), { ok: false, slow: false, unavailable: true });
 });
 
 test('JSON is found inside prose and code fences', () => {

@@ -103,3 +103,20 @@ test('an emptied test outside tests/repro comes back before the fix is judged', 
   assert.equal((await crew.fix(ISSUE)).ok, true);
   assert.match(zoo.show(`${BRANCH}:tests/test_shop.py`), /test_average/);
 });
+
+test('a model quota error can be retried and never becomes needs-human', async () => {
+  const zoo = makeZoo();
+  const crew = makeCrew(zoo, stubTirion(writesRepro, givesTimeline, { ok: false, unavailable: true, error: '429 quota exceeded' }, writesFix));
+  await crew.investigate(ISSUE);
+  const first = await crew.fix(ISSUE);
+  assert.deepEqual([first.ok, first.needsHuman, first.retryable], [false, false, true]);
+  assert.deepEqual(zoo.branches(), ['main']);
+  assert.equal((await crew.fix(ISSUE)).ok, true);
+});
+
+test('two timeouts on the same fix do become needs-human', async () => {
+  const slow = { ok: false, timedOut: true, error: 'timed out' };
+  const crew = makeCrew(makeZoo(), stubTirion(writesRepro, givesTimeline, slow, slow));
+  await crew.investigate(ISSUE);
+  assert.equal((await crew.fix(ISSUE)).needsHuman, true);
+});

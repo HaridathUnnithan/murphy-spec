@@ -42,7 +42,7 @@ export function stubTirion(...steps) {
         fs.mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
         fs.writeFileSync(path.join(cwd, file), text);
       }
-      return { ok: step.ok ?? true, text: step.text ?? '', error: step.error, durationMs: 1, timedOut: false };
+      return { ok: step.ok ?? true, text: step.text ?? '', error: step.error, durationMs: 1, timedOut: step.timedOut ?? false, unavailable: step.unavailable ?? false };
     },
   };
 }

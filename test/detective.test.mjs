@@ -57,7 +57,7 @@ test('edits outside the repro test are undone before the test runs', async () =>
 });
 
 test('a Tirion failure is an error, not a verdict', async () => {
-  const crew = makeCrew(makeZoo(), stubTirion({ ok: false, error: 'timed out' }));
+  const crew = makeCrew(makeZoo(), stubTirion({ ok: false, unavailable: true, error: 'quota' }));
   const result = await crew.investigate(ISSUE);
   assert.equal(result.ok, false);
   assert.equal(crew.github.comments.length, 0);
