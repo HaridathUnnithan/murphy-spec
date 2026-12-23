@@ -94,6 +94,7 @@ export function createGitHub(config, { fetchImpl = fetch, retryDelayMs = 1000 } 
   }
 
   return {
+    request,
     async listOpenBugs() {
       let allIssues = [];
       let page = 1;
