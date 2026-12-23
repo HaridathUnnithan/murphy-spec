@@ -84,7 +84,8 @@ export function readRun(result) {
 
   const error = (result.error || errorFromStdout || stderr.split('\n').filter(Boolean).pop() || (code !== null ? `Exit code ${code}` : 'Failed to start')).toString();
   const didNotSucceed = !ok;
-  const rateLimited = didNotSucceed && (RATE_LIMIT_REGEX.test(stderr) || RATE_LIMIT_REGEX.test(error));
+  // A run that stopped at its request limit got past any refusal, so its work is kept.
+  const rateLimited = didNotSucceed && status !== 'incomplete' && (RATE_LIMIT_REGEX.test(stderr) || RATE_LIMIT_REGEX.test(error));
   const timedOutFinal = !rateLimited && (timedOut || (code === 143));
   const unavailable = didNotSucceed && !timedOutFinal && (rateLimited || status !== 'incomplete');
 

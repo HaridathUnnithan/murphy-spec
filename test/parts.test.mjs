@@ -46,6 +46,7 @@ test('a used-up quota, a slow model and a request limit are told apart', () => {
   assert.deepEqual(read(143, cancelled), { ok: false, slow: true, unavailable: false });
   assert.deepEqual(read(null, '', '', true), { ok: false, slow: true, unavailable: false });
   assert.deepEqual(read(1, { outcome: { status: 'incomplete', reason: 'step_limit' } }), { ok: false, slow: false, unavailable: false });
+  assert.deepEqual(read(1, { outcome: { status: 'incomplete', reason: 'step_limit' } }, 'tirion: provider retry 1, rate limited, retrying in 2s'), { ok: false, slow: false, unavailable: false });
   assert.deepEqual(read(1, { outcome: { status: 'failed' }, error: 'no provider' }), { ok: false, slow: false, unavailable: true });
 });
 
