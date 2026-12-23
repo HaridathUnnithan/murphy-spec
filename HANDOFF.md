@@ -21,9 +21,16 @@ const again = await crew.fix(issue, sonarErrors) // Surgeon, after a failed Qual
 | fix | `{ ok: false, needsHuman: true, error }` | add the `needs-human` label and log `needs_human` |
 | fix | `{ ok: false, retryable: true, error }` | try again later |
 
-Try a `retryable` result again after 15 minutes, and at most 3 times per issue. A used-up model quota also ends as `retryable`, so quick retries only waste requests.
-
 Calling either one again is safe. Finished work comes back with `resumed: true` and no second comment, branch or commit.
+
+## When a result is `retryable`
+
+1. Pause the whole crew, not just this issue: the next issue would hit the same quota or connection problem.
+2. Try the same issue again after 15 minutes, then after 60 more. Three tries in total.
+3. After the third failure, leave the issue unfinished and go on to the next one. Do not label it `needs-human`.
+4. Never end the run. Keep the loop alive and log `idle_check` every 15 minutes while you wait.
+
+A per-minute limit clears within the first wait. The daily Gemini limit does not come back until 1:30 PM IST the next day, so once it is used up, only steps without a model can still run tonight.
 
 ## Who does what
 
@@ -33,6 +40,10 @@ Calling either one again is safe. Finished work comes back with `resumed: true` 
 - `sonarErrors` can be the `issues` array from SonarQube's `/api/issues/search`, unchanged.
 - Store a lesson with `await crew.memory.store('python:S5754: catch a specific exception', ['sonar', 'python:S5754'])`. The next prompts include it.
 - `crew.github.listOpenBugs()` gives the open issues labelled `bug`, oldest first.
+
+## Model requests on the free key
+
+One issue uses 3 Tirion runs when all goes well and 7 at worst, counting the Sonar retry. With 12 requests per run that is at most 84 per issue, or 420 for 5 issues, out of a reported 500 a day. Tries repeated after an error come on top. Use plain code, not a model, for polling, waiting and heartbeats in the Omega steps.
 
 ## Timing
 
@@ -52,7 +63,7 @@ Start `npm run shift` from the Claude app's Terminal panel or a normal PowerShel
 | `MURPHY_PYTHON` | Python that has pytest and the bug-zoo requirements installed |
 | `MURPHY_TIRION` | full path of tirion.exe, if it is not on PATH |
 | `GEMINI_API_KEY` | needed by Tirion's `google` profile. Tirion gets it, the tests it writes do not |
-| `MURPHY_TIRION_MAX_REQUESTS` | model requests allowed per Tirion run, 25 by default |
+| `MURPHY_TIRION_MAX_REQUESTS` | model requests allowed per Tirion run, 25 by default. Set it to `12` tonight for the free Gemini key |
 | `MURPHY_TIRION_PROFILE`, `MURPHY_TIRION_MODEL` | only to override the model chosen in Tirion |
 
 Git must be able to push to bug-zoo without asking, and `user.name` and `user.email` must be set. Add `.work/` to `.gitignore`, and keep `runs/*/state/` out of commits.
