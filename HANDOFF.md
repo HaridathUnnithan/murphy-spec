@@ -26,7 +26,7 @@ Calling either one again is safe. Finished work comes back with `resumed: true` 
 ## When a result is `retryable`
 
 1. Pause the whole crew, not just this issue: the next issue would hit the same quota or connection problem.
-2. Try the same issue again after 15 minutes, then after 60 more. Three tries in total. An error that starts with `No usable repro test` concerns only that issue: wait 1 minute instead.
+2. Try the same issue again after 15 minutes, then after 60 more. Three tries in total.
 3. After the third failure, leave the issue unfinished and go on to the next one. Do not label it `needs-human`.
 4. Never end the run. Keep the loop alive and log `idle_check` every 15 minutes while you wait.
 

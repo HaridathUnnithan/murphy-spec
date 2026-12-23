@@ -54,15 +54,6 @@ test('a failing step is tried 3 times, 15 and 60 minutes apart, then given up fo
   assert.equal(calls, 3);
 });
 
-test('an issue without a usable repro test waits 1 minute, not 15 and 60', async () => {
-  let calls = 0;
-  const { durable, naps } = make({ detective: async () => { calls += 1; throw new Error('No usable repro test: You did not write it.'); } });
-  assert.deepEqual(await durable.step('detective', ISSUE, 1), { halted: 'gave-up' });
-  assert.equal(calls, 3);
-  assert.equal(naps.length, 2);
-  assert.ok(naps.every((ms) => ms <= 2 * MINUTE), `waits were ${naps} ms`);
-});
-
 test('a step that works on the second try gives its result', async () => {
   let calls = 0;
   const { durable } = make({ detective: async () => { calls += 1; if (calls === 1) throw new Error('Wi-Fi down'); return { verdict: 'confirmed' }; } });
