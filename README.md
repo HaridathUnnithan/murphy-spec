@@ -225,6 +225,13 @@ Gokul (team lead), Hari, Lakshmi Nandana and Lakshmi Nandakumar.
 
 The morning report uses the fonts Playfair Display, Inter and JetBrains Mono, under the SIL Open Font License.
 
+### Gokul's part
+
+- Led the team and coordinated the work on the day
+- Reviewed and merged pull request 1, which keeps finished work after a brief rate limit
+- Looked after the laptop during the overnight run
+- Prepared the hackathon submission
+
 ## License
 
 [MIT](LICENSE)
