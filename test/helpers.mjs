@@ -61,7 +61,7 @@ export function stubGitHub() {
 }
 
 export function makeCrew(zoo, tirion, { github = stubGitHub(), memory = { recall: async () => [] }, ...parts } = {}) {
-  const config = loadConfig({ MURPHY_ROOT: path.join(zoo.root, 'murphy'), MURPHY_ZOO_REPO: 'o/bug-zoo', MURPHY_ZOO_URL: zoo.remote, MURPHY_RUN_ID: 'test-run', ...(process.env.MURPHY_PYTHON ? { MURPHY_PYTHON: process.env.MURPHY_PYTHON } : {}) }, { runGapMs: 0 });
+  const config = loadConfig({ MURPHY_ROOT: path.join(zoo.root, 'murphy'), MURPHY_ZOO_REPO: 'o/bug-zoo', MURPHY_ZOO_URL: zoo.remote, MURPHY_RUN_ID: 'test-run', ...(process.env.MURPHY_PYTHON ? { MURPHY_PYTHON: process.env.MURPHY_PYTHON } : {}) }, { runGapMs: 0, gitWaitMs: 10 });
   const crew = createCrew({ config, tirion, github, memory, ...parts });
   return {
     ...crew,
