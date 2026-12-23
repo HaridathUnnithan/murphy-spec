@@ -38,18 +38,23 @@ export function createNight({ config, crew, gatekeeper, report, sleep, now = Dat
   };
 
   const handlers = {
-    detective: async ({ issue }) => ({
-      verdict: orThrow(await crew.investigate(issue)).verdict
-    }),
+    detective: async ({ issue }) => {
+      const { verdict, needsHuman, error } = orThrow(await crew.investigate(issue));
+      if (needsHuman) return gatekeeper.handOver(issue, 1, error, { issue: issue.number, title: issue.title });
+      return { verdict };
+    },
     surgeon: async ({ issue, sonarErrors }) => {
       const { branch, commit, needsHuman, error } = orThrow(await crew.fix(issue, sonarErrors));
       return { branch, commit, needsHuman, error };
     },
     gatekeeper: async ({ issue, attempt, fixed }) => {
-      if (fixed.needsHuman) {
-        return gatekeeper.handOver(issue, attempt, fixed.error);
+      try {
+        if (fixed.needsHuman) return await gatekeeper.handOver(issue, attempt, fixed.error);
+        return await gatekeeper.check(issue, { branch: fixed.branch, commit: fixed.commit }, attempt);
+      } catch (error) {
+        crew.events.emit('gatekeeper', issue, 'error', { attempt, detail: error.message });
+        throw error;
       }
-      return gatekeeper.check(issue, { branch: fixed.branch, commit: fixed.commit }, attempt);
     },
     reporter: async () => {
       await report();
@@ -66,7 +71,7 @@ export function createNight({ config, crew, gatekeeper, report, sleep, now = Dat
 
   async function handleIssue(issue) {
     const found = await step('detective', issue, 1);
-    if (found.halted || found.verdict === 'unverified') return;
+    if (!['confirmed', 'intermittent'].includes(found.verdict)) return;
     let sonarErrors = [];
     for (const attempt of [1, 2]) {
       const fixed = await step('surgeon', issue, attempt, { sonarErrors });
@@ -138,10 +143,13 @@ export function createNight({ config, crew, gatekeeper, report, sleep, now = Dat
     }
   }
 
+  function readEntries() {
+    if (!fs.existsSync(config.eventsFile)) return [];
+    return fs.readFileSync(config.eventsFile, 'utf8').split('\n').map(parseLine);
+  }
+
   function lastStep() {
-    if (!fs.existsSync(config.eventsFile)) return 'nothing yet';
-    const entries = fs.readFileSync(config.eventsFile, 'utf8').split('\n').map(parseLine);
-    const last = entries.findLast((entry) => Number.isInteger(entry?.issue));
+    const last = readEntries().findLast((entry) => Number.isInteger(entry?.issue));
     return last ? `#${last.issue} ${last.event}` : 'nothing yet';
   }
 
@@ -175,9 +183,29 @@ export function createNight({ config, crew, gatekeeper, report, sleep, now = Dat
       clearInterval(heartbeat);
     }
     try {
+      await logUntouched();
+    } catch (error) {
+      logError(error);
+    }
+    try {
+      log('idle_check', 'Shift ended');
+    } catch (error) {
+      logError(error);
+    }
+    try {
       await report();
     } catch (error) {
       logError(error);
+    }
+  }
+
+  /** The report reads only the log, so a bug that nobody started has to be in it too. */
+  async function logUntouched() {
+    const logged = new Set(readEntries().map((entry) => entry?.issue));
+    for (const issue of await openIssues()) {
+      if (logged.has(issue.number)) continue;
+      const detail = `${issue.title}: ${issue.body ?? ''}`.replace(/\s+/g, ' ').trim().slice(0, 500);
+      crew.events.emit('runner', issue, 'issue_received', { detail, link: issue.url });
     }
   }
 

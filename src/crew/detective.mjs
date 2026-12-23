@@ -60,7 +60,8 @@ export function createDetective({ config, tirion, github, memory, events, worksp
       return { hypotheses: attempt2.hypotheses, testText: attempt2.testText, result: attempt2.result };
     }
 
-    throw new Error(`No usable repro test: ${attempt2.problem}`);
+    // Waiting does not help here, so the issue goes to a person and the crew goes on.
+    throw Object.assign(new Error(`No usable repro test: ${attempt2.problem}`), { needsHuman: true });
   }
 
   function judge(result) {
@@ -158,7 +159,8 @@ export function createDetective({ config, tirion, github, memory, events, worksp
       } catch {
         // ignore emit errors
       }
-      return { ok: false, retryable: true, error: err.message };
+      const needsHuman = err.needsHuman === true;
+      return { ok: false, needsHuman, retryable: !needsHuman, error: err.message };
     }
   };
 }

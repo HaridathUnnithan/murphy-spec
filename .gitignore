@@ -13,3 +13,5 @@ __pycache__/
 .work/
 runs/*/state/
 omega-memory.db*
+sample-report.html
+sample-summary.txt
