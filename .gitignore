@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*answer_key*
+*answer-key*
+.omega/
+.scannerwork/
+__pycache__/
+.pytest_cache/
