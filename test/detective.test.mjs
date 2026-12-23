@@ -47,7 +47,7 @@ test('a test that is itself broken is never counted as a reproduction', async ()
 
   const failing = makeCrew(makeZoo(), stubTirion(broken, broken));
   const result = await failing.investigate(ISSUE);
-  assert.deepEqual([result.ok, result.retryable], [false, true]);
+  assert.deepEqual([result.ok, result.needsHuman, result.retryable], [false, true, false]);
   assert.equal(failing.eventNames().at(-1), 'error');
 });
 

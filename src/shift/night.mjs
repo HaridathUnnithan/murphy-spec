@@ -38,9 +38,11 @@ export function createNight({ config, crew, gatekeeper, report, sleep, now = Dat
   };
 
   const handlers = {
-    detective: async ({ issue }) => ({
-      verdict: orThrow(await crew.investigate(issue)).verdict
-    }),
+    detective: async ({ issue }) => {
+      const { verdict, needsHuman, error } = orThrow(await crew.investigate(issue));
+      if (needsHuman) return gatekeeper.handOver(issue, 1, error, { issue: issue.number, title: issue.title });
+      return { verdict };
+    },
     surgeon: async ({ issue, sonarErrors }) => {
       const { branch, commit, needsHuman, error } = orThrow(await crew.fix(issue, sonarErrors));
       return { branch, commit, needsHuman, error };
@@ -69,7 +71,7 @@ export function createNight({ config, crew, gatekeeper, report, sleep, now = Dat
 
   async function handleIssue(issue) {
     const found = await step('detective', issue, 1);
-    if (found.halted || found.verdict === 'unverified') return;
+    if (!['confirmed', 'intermittent'].includes(found.verdict)) return;
     let sonarErrors = [];
     for (const attempt of [1, 2]) {
       const fixed = await step('surgeon', issue, attempt, { sonarErrors });
@@ -182,6 +184,11 @@ export function createNight({ config, crew, gatekeeper, report, sleep, now = Dat
     }
     try {
       await logUntouched();
+    } catch (error) {
+      logError(error);
+    }
+    try {
+      log('idle_check', 'Shift ended');
     } catch (error) {
       logError(error);
     }

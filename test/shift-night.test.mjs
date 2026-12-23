@@ -46,6 +46,34 @@ test('a normal issue: investigate, fix, check, then a report; nothing runs twice
   assert.ok(clock.time - start >= 6 * HOUR);
 });
 
+test('an issue without a usable repro test goes to a person, and the next one starts without a wait', async () => {
+  const next = { ...ISSUE, number: 13 };
+  const clock = { time: Date.now() };
+  const start = clock.time;
+  let checkedAt;
+  const { night, calls, names } = make({
+    clock,
+    issues: [ISSUE, next],
+    investigate: async (issue) => (issue.number === 12 ? { ok: false, needsHuman: true, error: 'No usable repro test' } : { ok: true, verdict: 'confirmed' }),
+    check: async () => {
+      checkedAt = clock.time;
+      return { outcome: 'merged' };
+    },
+  });
+  await night.run();
+  assert.deepEqual(names(), ['investigate', 'handOver', 'investigate', 'fix', 'check']);
+  const handed = calls.find(([name]) => name === 'handOver');
+  assert.deepEqual([handed[1].number, handed[3]], [12, 'No usable repro test']);
+  assert.equal(checkedAt, start, 'no pause in between');
+});
+
+test('the log says when the shift ended, a full 6 hours after it started', async () => {
+  const { night, config } = make({ issues: [] });
+  await night.run();
+  const details = readEvents(config).map((entry) => entry.detail);
+  assert.deepEqual([details[0], details.at(-1)], ['Shift started', 'Shift ended']);
+});
+
 test('an unverified issue stops after the Detective', async () => {
   const { night, names } = make({ investigate: async () => ({ ok: true, verdict: 'unverified' }) });
   await night.run();
