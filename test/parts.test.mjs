@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { run, safeEnv } from '../src/crew/proc.mjs';
-import { extractJson, readRun, tirionEnv } from '../src/crew/tirion.mjs';
+import { createTirion, extractJson, readRun, tirionEnv } from '../src/crew/tirion.mjs';
 import { createGitHub } from '../src/crew/github.mjs';
 import { createCrewMemory } from '../src/crew/memory.mjs';
 
@@ -49,6 +49,34 @@ test('a used-up quota, a slow model and a request limit are told apart', () => {
   assert.deepEqual(read(1, { outcome: { status: 'failed' }, error: 'no provider' }), { ok: false, slow: false, unavailable: true });
 });
 
+test('the best model is used first, and the next one while it refuses requests', async () => {
+  const used = [];
+  let time = 0;
+  let refusing = true;
+  const runProcess = async (_command, args) => {
+    const model = args[args.indexOf('--build-base-model') + 1];
+    used.push(model);
+    const refused = model === 'best' && refusing;
+    return refused
+      ? { code: 143, stdout: '', stderr: 'tirion: provider retry 1, server error, retrying in 0s, high demand', timedOut: false, durationMs: 1 }
+      : { code: 0, stdout: JSON.stringify({ outcome: { status: 'completed' }, final_text: 'x' }), stderr: '', timedOut: false, durationMs: 1 };
+  };
+  const config = { tirionCommand: 'tirion', tirionModels: ['best', 'spare'], tirionMaxRequests: 12, tirionTimeoutMs: 180_000 };
+  const tirion = createTirion(config, { runProcess, now: () => time });
+  const ask = async (minutes) => {
+    time = minutes * 60_000;
+    used.length = 0;
+    const answer = await tirion.ask('p', { cwd: '.' });
+    return [answer.ok, ...used];
+  };
+  assert.deepEqual(await ask(0), [true, 'best', 'spare']);
+  assert.deepEqual(await ask(10), [true, 'spare'], 'left out for 15 minutes');
+  assert.deepEqual(await ask(16), [true, 'best', 'spare']);
+  assert.deepEqual(await ask(40), [true, 'spare'], 'the second pause is 30 minutes');
+  refusing = false;
+  assert.deepEqual(await ask(50), [true, 'best']);
+});
+
 test('JSON is found inside prose and code fences', () => {
   assert.deepEqual(extractJson('The {dict} is bad.\n```json\n{"hypotheses":["a {b}"]}\n``` ok}', 'hypotheses'), { hypotheses: ['a {b}'] });
   assert.equal(extractJson('none', 'x'), undefined);
@@ -73,5 +101,6 @@ test('Omega Memory keeps a lesson once and recalls it for an unrelated report', 
   await createCrewMemory({ memoryFile }).store(lesson, ['sonar']);
   const later = createCrewMemory({ memoryFile });
   await later.store(lesson, ['sonar']);
+  assert.equal(await later.store(lesson), await later.store(lesson), 'the same lesson keeps one id');
   assert.deepEqual(await later.recall('name looks wrong in invoice'), [lesson]);
 });

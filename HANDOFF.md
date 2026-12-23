@@ -43,15 +43,25 @@ A per-minute limit clears within the first wait. The daily Gemini limit does not
 
 ## Model requests on the free key
 
-One issue uses 3 Tirion runs when all goes well and 7 at worst, counting the Sonar retry. With 12 requests per run that is at most 84 per issue, or 420 for 5 issues, out of a reported 500 a day. Tries repeated after an error come on top. Use plain code, not a model, for polling, waiting and heartbeats in the Omega steps.
+One issue uses 3 Tirion runs when all goes well and 7 at worst, counting the Sonar retry. With 12 requests per run that is at most 84 per issue, or 420 for 5 issues, out of a reported 500 a day. Tries repeated after an error come on top. The 500 is for Flash-Lite. When `gemini-4-hydrogen` refuses requests, the crew switches to Flash-Lite by itself and leaves Hydrogen out for 15 minutes, then 30, then 60. Use plain code, not a model, for polling, waiting and heartbeats in the Omega steps.
 
 ## Timing
 
-A normal call should take a few minutes. The hard limits add up to about 23 minutes for `investigate` and 50 for `fix`. If you set `recoverStaleAfterMs`, a lease or a step timeout, make it longer than 50 minutes or keep a heartbeat running, or Omega will start the same work twice. Run one process per agent.
+A normal call should take a few minutes. The hard limits add up to about 30 minutes for `investigate` and 60 for `fix`. If you set `recoverStaleAfterMs`, a lease or a step timeout, make it longer than 60 minutes or keep a heartbeat running, or Omega will start the same work twice. Run one process per agent.
 
 ## Starting it
 
 Start `npm run shift` from the Claude app's Terminal panel or a normal PowerShell window. Tirion fails when it is started from the Claude app's own shell. So far only the Terminal panel has been tested.
+
+## Omega on Windows
+
+- Tested on Hari's PC with omega-core 1.9.0: `FileDurableRunStore` works. A run killed during a model call was picked up by a new process and finished.
+- The interrupted step runs again after a restart, so every Gatekeeper step must be safe to repeat: look for the pull request, merge, label or comment before creating it.
+- `FileMemoryStore` does not work there (EPERM), because it needs symbolic links. Use `crew.memory`, which uses Omega's `SqliteVectorMemoryStore`.
+
+## Keeping the Quality Gate green
+
+Do not pass a bare program name such as `'git'` or `'gh'` straight to `spawn`, `execFile` or their Sync forms. SonarQube reports it as `javascript:S4036` and the gate on main fails. Use `run()` from `src/crew/proc.mjs`, which also adds a timeout.
 
 ## Settings
 
@@ -64,6 +74,7 @@ Start `npm run shift` from the Claude app's Terminal panel or a normal PowerShel
 | `MURPHY_TIRION` | full path of tirion.exe, if it is not on PATH |
 | `GEMINI_API_KEY` | needed by Tirion's `google` profile. Tirion gets it, the tests it writes do not |
 | `MURPHY_TIRION_MAX_REQUESTS` | model requests allowed per Tirion run, 25 by default. Set it to `12` tonight for the free Gemini key |
-| `MURPHY_TIRION_PROFILE`, `MURPHY_TIRION_MODEL` | only to override the model chosen in Tirion |
+| `MURPHY_TIRION_PROFILE` | `google` tonight |
+| `MURPHY_TIRION_MODEL` | models separated by commas, best first: `gemini-4-hydrogen,gemini-3.1-flash-lite` tonight |
 
 Git must be able to push to bug-zoo without asking, and `user.name` and `user.email` must be set. Add `.work/` to `.gitignore`, and keep `runs/*/state/` out of commits.

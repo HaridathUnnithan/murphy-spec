@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { createCrew } from '../src/crew/index.mjs';
 import { loadConfig } from '../src/crew/config.mjs';
 
-const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'core.autocrlf=false', ...args], { cwd, stdio: 'pipe', encoding: 'utf8' });
+const GIT = process.env.MURPHY_GIT ?? 'git';
+const git = (cwd, ...args) => execFileSync(GIT, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'core.autocrlf=false', ...args], { cwd, stdio: 'pipe', encoding: 'utf8' });
 
 export const BUGGY = 'def average(values):\n    """Return the mean. An empty list gives 0."""\n    return sum(values) / len(values)\n';
 export const FIXED = 'def average(values):\n    """Return the mean. An empty list gives 0."""\n    if not values:\n        return 0\n    return sum(values) / len(values)\n';
