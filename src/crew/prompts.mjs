@@ -30,6 +30,7 @@ Instructions:
 - Write exactly one file: tests/repro/test_issue_${issue.number}.py.
 - It asserts the RIGHT behaviour from README.md, so it fails while the bug exists and passes once it is fixed.
 - Never assert the buggy behaviour.
+- Compare with the exact value that the report or README.md expects, written out in the test. Never work out the expected value with the app code, because that code may have the bug.
 - If the README says the reported behaviour is correct, write a test that asserts this documented behaviour, which will pass.
 - Use only pytest and the standard library.
 - Import the app code the same way the existing tests do.

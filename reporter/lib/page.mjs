@@ -2,24 +2,27 @@ import { createHash } from 'node:crypto';
 import { html, raw, clock, longDate, duration } from './clean.mjs';
 import { eventLabel, adviceFor } from './model.mjs';
 import { headline, briefing } from './text.mjs';
+import { renderBoard, renderProof, renderStations } from './proof.mjs';
 
 /*
   Classes and data attributes used in renderPage:
   - data-sample="true" (on html, only in sample mode)
   - class="sample-banner" role="note"
-  - class="top" (header)
+  - class="top" (header) with nav class="top-nav"
   - class="theme-toggle" data-theme-toggle aria-label="..."
+  - div class="board" and span class="proof": the line of each bug, made in proof.mjs
   - section id="hero", id="stats", id="needs-you", id="crash-resume", id="what-went-wrong", id="what-the-crew-learned", id="night-timeline", id="voice-briefing", id="cases", id="data-notes"
   - class="card-section" (on sections)
   - class="stat" data-stat="merged|proven|first-try|lessons|needs-you" data-value="..."
   - class="need" data-outcome="needs-human|..."
   - class="outage"
-  - class="lane" data-outcome="merged|needs_human|unverified|unfinished"
+  - class="axis" and a class="lane" data-outcome="merged|needs_human|unverified|unfinished"
   - class="track", class="bar" (style="left:...;width:..."), class="down" (style="...")
   - class="full-log" (details), summary, table
   - data-say (on spans in voice-briefing)
   - data-play, data-pause, data-stop, data-voice-status
-  - details class="case" id="case-<n>" data-outcome="merged|needs_human|unverified|unfinished", summary, ol class="causal", span class="runs", i class="pass"/"fail"
+  - div class="deck" data-deck: the script adds the bug picker to it
+  - details class="case" id="case-<n>" data-outcome="merged|needs_human|unverified|unfinished", summary, div class="case-main", aside class="case-side", ol class="causal", p class="runs", i class="pass"/"fail"
   - data-count (on stat strong)
 */
 
@@ -29,6 +32,17 @@ const OUTCOMES = {
   unverified: { word: 'Not reproduced', shape: '\u25CB' },
   unfinished: { word: 'Unfinished', shape: '\u25A0' }
 };
+
+const HOUR = 3600000;
+const IST_OFFSET = 19800000;
+
+const NAV = [
+  ['needs-you', 'Needs you'],
+  ['what-went-wrong', 'Went wrong'],
+  ['what-the-crew-learned', 'Learned'],
+  ['night-timeline', 'The night'],
+  ['cases', 'Case files']
+];
 
 function outcomeKey(outcome) {
   return outcome === 'needs_human' ? 'needs-human' : outcome;
@@ -80,11 +94,47 @@ function renderHeader(model) {
   return html`
 ${model.sample ? html`<div class="sample-banner" role="note">Sample data. None of this happened.</div>` : ''}
 <header class="top">
-  <span>Murphy Spec</span>
+  <a class="brand" href="#hero">Murphy Spec</a>
+  <nav class="top-nav" aria-label="Sections">${NAV.map(([id, label]) => html`<a href="#${id}">${label}</a>`)}</nav>
   <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch between light and dark">
-    <span>&#9728;</span><span>&#127769;</span>
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <mask id="moon-cut"><rect width="24" height="24" fill="#fff"></rect><circle class="moon-bite" cx="12" cy="12" r="6" fill="#000"></circle></mask>
+      <circle class="sun-disc" cx="12" cy="12" r="6" fill="currentColor" mask="url(#moon-cut)"></circle>
+      <g class="sun-rays" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M4.6 19.4l1.4-1.4M18 6l1.4-1.4"></path></g>
+    </svg>
   </button>
 </header>`;
+}
+
+/** Where a time sits between the first and the last event, in percent. */
+function place(model, time) {
+  const length = model.end - model.start;
+  if (length <= 0) return 0;
+  return Math.max(0, Math.min(100, ((time - model.start) / length) * 100));
+}
+
+/** Full IST hours inside the night, eight at most, away from the two ends. */
+function hourMarks(model) {
+  if (model.start === null || model.end <= model.start) return [];
+  const step = Math.max(1, Math.ceil((model.end - model.start) / HOUR / 8)) * HOUR;
+  const first = Math.ceil((model.start + IST_OFFSET) / HOUR) * HOUR - IST_OFFSET;
+  const marks = [];
+  for (let time = first; time <= model.end; time += step) {
+    marks.push({ at: place(model, time), label: clock(time).replace(':00', '') });
+  }
+  return marks.filter(mark => mark.at <= 95);
+}
+
+function renderHours(model) {
+  return hourMarks(model).map(({ at, label }) => html`<span class="hour" style="left:${at.toFixed(1)}%">${label}</span>`);
+}
+
+function renderDown(model) {
+  return model.outages.filter(o => o.start !== null).map(o => {
+    const left = place(model, o.start);
+    const width = Math.max(0.6, place(model, o.end ?? model.end) - left);
+    return html`<span class="down" style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%"></span>`;
+  });
 }
 
 function renderHero(model) {
@@ -97,15 +147,19 @@ function renderHero(model) {
     timeStr = end != null ? `${clock(start)} to ${clock(end)}` : clock(start);
   }
 
-  const headText = headline(model);
-
   return html`
 <section id="hero" class="card-section">
-  <h1>Good morning.</h1>
-  ${dateStr ? html`<p class="hero-date">${dateStr}</p>` : ''}
-  ${timeStr ? html`<p class="hero-hours">${timeStr}</p>` : ''}
-  <p class="headline">${headText}</p>
-  <button type="button" data-play>Play the briefing</button>
+  <div class="hero-text">
+    <p class="motto">Anything that can go wrong will, so we prove it.</p>
+    <h1><span class="rise">Good</span> <span class="rise">morning.</span></h1>
+    <p class="headline">${headline(model)}</p>
+  </div>
+  <div class="hero-side">
+    ${dateStr ? html`<p class="hero-date">${dateStr}</p>` : ''}
+    ${timeStr ? html`<p class="hero-hours">${timeStr}</p>` : ''}
+    <button type="button" data-play><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Play the briefing</button>
+  </div>
+  ${renderBoard(model)}
 </section>`;
 }
 
@@ -154,7 +208,7 @@ function renderNeedsYou(model) {
       const advice = adviceFor(i);
       const title = i.title || 'Untitled issue';
       const issueLink = link(i.link, `#${i.number} ${title}`);
-      return html`<li class="need" data-outcome="${ok}"><span class="badge" data-outcome="${ok}"><span class="shape" aria-hidden="true">${oc.shape}</span>${oc.word}</span> <strong>${issueLink}</strong><p>${advice}</p></li>`;
+      return html`<li class="need" data-outcome="${ok}"><span class="badge" data-outcome="${ok}"><span class="shape" aria-hidden="true">${oc.shape}</span>${oc.word}</span> <strong>${issueLink}</strong><p>${advice}</p><a class="to-case" href="#case-${i.number}">See the case</a></li>`;
     })}
   </ul>
 </section>`;
@@ -294,6 +348,7 @@ function renderNightTimeline(model) {
   const durationMs = (start != null && end != null && end > start) ? end - start : 1;
 
   const validIssues = model.issues.filter(i => i.start != null);
+  const downHtml = renderDown(model);
 
   const lanesHtml = validIssues.map(i => {
     const ok = outcomeKey(i.outcome);
@@ -302,24 +357,14 @@ function renderNightTimeline(model) {
     const issueEnd = i.end != null ? i.end : end;
     const widthPct = Math.max(1, Math.min(100 - leftPct, ((issueEnd - i.start) / durationMs) * 100));
 
-    const outagesHtml = model.outages.map(o => {
-      if (o.start == null) return '';
-      const oStart = o.start;
-      const oEnd = o.end != null ? o.end : end;
-      if (oEnd <= start || oStart >= end) return '';
-      const oLeft = Math.max(0, Math.min(100, ((oStart - start) / durationMs) * 100));
-      const oWidth = Math.max(1, Math.min(100 - oLeft, ((oEnd - oStart) / durationMs) * 100));
-      return html`<span class="down" style="left:${oLeft.toFixed(1)}%;width:${oWidth.toFixed(1)}%"></span>`;
-    });
-
     const timeRangeStr = `${clock(i.start)} to ${clock(issueEnd)}`;
 
     return html`
 <div class="lane" data-outcome="${ok}">
-  <span class="lane-label">#${i.number} ${i.title || 'Untitled issue'}</span>
+  <a class="lane-label" href="#case-${i.number}">#${i.number} ${i.title || 'Untitled issue'}</a>
   <div class="track">
     <span class="bar" style="left:${leftPct.toFixed(1)}%;width:${widthPct.toFixed(1)}%"></span>
-    ${outagesHtml}
+    ${downHtml}
   </div>
   <span class="lane-outcome badge" data-outcome="${ok}"><span class="shape" aria-hidden="true">${oc.shape}</span>${oc.word}</span>
   <span class="lane-hours">${timeRangeStr}</span>
@@ -336,7 +381,8 @@ function renderNightTimeline(model) {
   });
 
   const nothing = events.length === 0 ? 'The log is empty.' : 'No issue came in.';
-  const timelineContent = lanesHtml.length > 0 ? lanesHtml : html`<p>${nothing}</p>`;
+  const axis = html`<div class="lane lane-axis" aria-hidden="true"><div class="axis">${renderHours(model)}</div></div>`;
+  const timelineContent = lanesHtml.length > 0 ? html`<div class="lanes">${axis}${lanesHtml}</div>` : html`<p>${nothing}</p>`;
 
   const fullLog = events.length === 0
     ? html`<p>The log is empty.</p>`
@@ -353,7 +399,7 @@ function renderNightTimeline(model) {
 
   return html`
 <section id="night-timeline" class="card-section">
-  <h2>The night at a glance</h2>
+  <h2>The night by the clock</h2>
   ${timelineContent}
   ${fullLog}
 </section>`;
@@ -367,14 +413,14 @@ function renderVoiceBriefing(model) {
   return html`
 <section id="voice-briefing" class="card-section">
   <h2>Voice briefing</h2>
-  <p>${sentences.map(s => html`<span data-say>${s}</span> `)}</p>
-  <p>About ${seconds} seconds</p>
-  <div>
+  <p class="script">${sentences.map(s => html`<span data-say>${s}</span> `)}</p>
+  <div class="player">
     <button type="button" data-play>Play</button>
     <button type="button" data-pause>Pause</button>
     <button type="button" data-stop>Stop</button>
+    <span class="length">About ${seconds} seconds</span>
+    <span class="status" data-voice-status role="status"></span>
   </div>
-  <p data-voice-status></p>
 </section>`;
 }
 
@@ -387,12 +433,13 @@ function renderCases(model) {
   return html`
 <section id="cases" class="card-section">
   <h2>Case files</h2>
+  <div class="deck" data-deck>
   ${issues.map(i => {
     const ok = outcomeKey(i.outcome);
     const oc = OUTCOMES[i.outcome] || OUTCOMES.unfinished;
     const title = i.title || 'Untitled issue';
 
-    const reportSection = i.report ? html`<div class="case-part"><h3>What was reported</h3><p>${i.report} ${link(i.link, 'Open the issue')}</p></div>` : html`<div class="case-part"><h3>What was reported</h3><p>The log holds no text for this. ${link(i.link, 'Open the issue')}</p></div>`;
+    const reportSection = i.report ? html`<div class="case-part part-report"><h3>What was reported</h3><blockquote>${i.report}</blockquote><p>${link(i.link, 'Open the issue')}</p></div>` : html`<div class="case-part part-report"><h3>What was reported</h3><p>The log holds no text for this. ${link(i.link, 'Open the issue')}</p></div>`;
 
     const hypothesesSection = i.hypotheses.length > 0
       ? html`<div class="case-part"><h3>Hypotheses</h3><ul>${i.hypotheses.map(h => html`<li>${h}</li>`)}</ul></div>`
@@ -407,7 +454,7 @@ function renderCases(model) {
         const isFail = r < fails;
         icons.push(html`<i class="${isFail ? 'fail' : 'pass'}">&#9632;</i>`);
       }
-      runsSection = html`<div class="case-part"><h3>Test runs</h3><p>Failed ${fails} of ${i.runs} runs <span class="runs">${icons}</span></p></div>`;
+      runsSection = html`<div class="case-part"><h3>Test runs</h3><p>Failed ${fails} of ${i.runs} runs</p><p class="runs" aria-hidden="true">${icons}</p></div>`;
     } else {
       runsSection = html`<div class="case-part"><h3>Test runs</h3><p>No test runs were logged.</p></div>`;
     }
@@ -425,24 +472,30 @@ function renderCases(model) {
     const gateDisplay = gateAttr === 'none' ? 'not reached' : gateAttr;
 
     const prSection = i.pr ? html`<div class="case-part"><h3>Pull request</h3><p>${link(i.pr, 'Open the pull request')}</p></div>` : html`<div class="case-part"><h3>Pull request</h3><p>None was opened.</p></div>`;
-    const qualityGateSection = html`<div class="case-part"><h3>Quality Gate</h3><p>Quality Gate: <span class="badge gate" data-gate="${gateAttr}">${gateDisplay}</span></p></div>`;
+    const qualityGateSection = html`<div class="case-part"><h3>Quality Gate</h3><p><span class="badge gate" data-gate="${gateAttr}">${gateDisplay}</span></p></div>`;
     const statusWord = oc.word;
     const statusSection = html`<div class="case-part"><h3>Status</h3><p>${statusWord}</p></div>`;
 
     return html`
 <details class="case" id="case-${i.number}" data-outcome="${ok}">
   <summary><span class="case-number">&#35;${i.number}</span> <span class="case-title">${title}</span> <span class="badge" data-outcome="${ok}"><span class="shape" aria-hidden="true">${oc.shape}</span>${oc.word}</span></summary>
+  <div class="case-proof">${renderStations()}${renderProof(i)}</div>
   <div class="case-body">
-    ${reportSection}
-    ${hypothesesSection}
-    ${runsSection}
-    ${causalSection}
-    ${prSection}
-    ${qualityGateSection}
-    ${statusSection}
+    <div class="case-main">
+      ${reportSection}
+      ${hypothesesSection}
+      ${runsSection}
+      ${causalSection}
+    </div>
+    <aside class="case-side">
+      ${prSection}
+      ${qualityGateSection}
+      ${statusSection}
+    </aside>
   </div>
 </details>`;
   })}
+  </div>
 </section>`;
 }
 
