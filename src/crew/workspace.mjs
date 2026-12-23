@@ -4,12 +4,14 @@ import { run } from './proc.mjs';
 
 const queues = new Map();
 const GIT_OPTS = ['-c', 'core.autocrlf=false', '-c', 'core.quotepath=false'];
-const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
+function gitEnv() {
+  return { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
+}
 
 function cloneWorkspace(config, tempRoot) {
   return run('git', [...GIT_OPTS, 'clone', '-q', config.zooUrl, tempRoot], {
     cwd: config.workDir,
-    env: GIT_ENV,
+    env: gitEnv(),
     timeoutMs: 120_000,
   });
 }
@@ -22,7 +24,7 @@ export function createWorkspace(config, agent) {
   async function git(args, { input, allowFail } = {}) {
     const res = await run('git', [...GIT_OPTS, ...args], {
       cwd: root,
-      env: GIT_ENV,
+      env: gitEnv(),
       input,
       timeoutMs: 120_000,
     });
@@ -40,7 +42,7 @@ export function createWorkspace(config, agent) {
         fs.mkdirSync(path.dirname(tempRoot), { recursive: true });
         const res = await cloneWorkspace(config, tempRoot);
         if (res.code !== 0) throw new Error(`Clone failed: ${res.stderr}`);
-        fs.writeFileSync(markerFile, 'verified');
+        fs.writeFileSync(path.join(tempRoot, '.git', 'murphy-workspace'), 'verified');
         fs.renameSync(tempRoot, root);
       } else if (!fs.existsSync(markerFile)) {
         throw new Error(`Root exists without marker: ${root}`);
