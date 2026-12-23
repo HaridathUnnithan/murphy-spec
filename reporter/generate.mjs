@@ -23,8 +23,17 @@ function parseArguments(argv) {
   return parseArgs({ args: argv, options, strict: true });
 }
 
+/** Resolves a path given by the caller and refuses one that leaves the root folder. */
+function inside(root, name) {
+  const base = path.resolve(root) + path.sep;
+  const full = path.resolve(base, name);
+  if (!full.startsWith(base)) throw new UsageError(`The path must stay inside ${path.resolve(root)}: ${name}`);
+  return full;
+}
+
 export function settle(options = {}) {
   let { run, sample, runsDir, casesDir, out, summary } = options;
+  const root = options.root ?? process.cwd();
 
   if (sample) {
     if (run !== undefined || runsDir !== undefined || casesDir !== undefined) {
@@ -48,15 +57,15 @@ export function settle(options = {}) {
     if (typeof run !== 'string' || run.toLowerCase().includes('sample')) {
       throw new UsageError(`Invalid run id: ${run}`);
     }
-    if (run.includes('/') || run.includes('\\') || run.includes('..')) {
+    if (!/^[\w-]+(?:\.[\w-]+)*$/.test(run)) {
       throw new UsageError(`Invalid run id: ${run}`);
     }
-    runsDir = runsDir || 'runs';
-    casesDir = casesDir || 'case_files';
+    runsDir = inside(root, runsDir || 'runs');
+    casesDir = inside(root, casesDir || 'case_files');
     out = out || 'morning-report.html';
     summary = summary || 'morning-summary.txt';
   }
-  return { run, sample: !!sample, runsDir, casesDir, out, summary };
+  return { run, sample: !!sample, runsDir, casesDir, out: inside(root, out), summary: inside(root, summary) };
 }
 
 async function readAssets() {
@@ -64,12 +73,7 @@ async function readAssets() {
   const scriptPath = path.join(HERE, 'assets', 'report.client.js');
   const fontsDir = path.join(HERE, 'assets', 'fonts');
 
-  let css = '';
-  try {
-    css = await fs.readFile(cssPath, 'utf8');
-  } catch (err) {
-    throw err;
-  }
+  const css = await fs.readFile(cssPath, 'utf8');
 
   let script = '';
   try {
@@ -88,12 +92,8 @@ async function readAssets() {
 
   const fonts = [];
   for (const font of fontFiles) {
-    try {
-      const buf = await fs.readFile(path.join(fontsDir, font.file));
-      fonts.push({ name: font.name, data: buf.toString('base64') });
-    } catch (err) {
-      throw err;
-    }
+    const buf = await fs.readFile(path.join(fontsDir, font.file));
+    fonts.push({ name: font.name, data: buf.toString('base64') });
   }
 
   return { css, script, fonts };
@@ -142,9 +142,7 @@ async function writeSafely(file, text) {
     await fs.writeFile(tmpFile, text, 'utf8');
     await fs.rename(tmpFile, file);
   } catch (err) {
-    try {
-      await fs.unlink(tmpFile);
-    } catch {}
+    await fs.rm(tmpFile, { force: true });
     throw err;
   }
 }
@@ -171,5 +169,5 @@ export async function main(argv = process.argv.slice(2)) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main();
+  await main();
 }

@@ -47,8 +47,8 @@ function outcomeOf(events) {
 function countsFrom(events) {
   const e = last(events, (ev) => ['repro_confirmed', 'repro_intermittent', 'repro_unverified'].includes(ev.event));
   if (!e) return { failures: null, runs: null };
-  const match = e.detail.match(/(\d+)\/(\d+)/);
-  return match ? { failures: parseInt(match[1], 10), runs: parseInt(match[2], 10) } : { failures: null, runs: null };
+  const match = e.detail.match(/\b(\d{1,4})\/(\d{1,4})\b/);
+  return match ? { failures: Number.parseInt(match[1], 10), runs: Number.parseInt(match[2], 10) } : { failures: null, runs: null };
 }
 
 function verdictOf(events) {
