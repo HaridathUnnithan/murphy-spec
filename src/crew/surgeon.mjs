@@ -80,7 +80,7 @@ export function createFix({ config, tirion, fixer = tirion, github, memory, even
   }
 
   async function oneRound(job, problem) {
-    const answer = await fixer.ask(
+    const answer = await workspace.withoutCommits(() => fixer.ask(
       prompts.fix({
         issue: job.issue,
         testFile: job.testFile,
@@ -91,7 +91,7 @@ export function createFix({ config, tirion, fixer = tirion, github, memory, even
         problem
       }),
       { cwd: workspace.root, mode: 'build' }
-    );
+    ));
     if (answer.unavailable) throw new Error(answer.error);
     // A run that hits its limit may still have written a good fix, so the edits are always checked.
     const result = await check(job);
@@ -105,7 +105,7 @@ export function createFix({ config, tirion, fixer = tirion, github, memory, even
     const inputMsg = `Fix #${job.issue.number}: ${title}\n\nMurphy-Attempt: ${job.attempt}\n`;
     await workspace.git(['commit', '-q', '-F', '-'], { input: inputMsg });
     await workspace.undo(await workspace.changedFiles());
-    await workspace.git(['push', '-q', 'origin', `HEAD:refs/heads/${job.branch}`]);
+    await workspace.push(job.branch);
     return workspace.head();
   }
 

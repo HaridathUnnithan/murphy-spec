@@ -12,3 +12,4 @@ __pycache__/
 .pytest_cache/
 .work/
 runs/*/state/
+omega-memory.db*

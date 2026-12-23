@@ -15,7 +15,7 @@ export function createDetective({ config, tirion, github, memory, events, worksp
     let hypotheses = [];
 
     async function askOnce(prompt, output = '') {
-      const response = await tirion.ask(prompt, { mode: 'build', cwd: workspace.root });
+      const response = await workspace.withoutCommits(() => tirion.ask(prompt, { mode: 'build', cwd: workspace.root }));
       if (response.unavailable) throw new Error(response.error || 'Tirion failed');
 
       const parsed = parseHypotheses(response.text);

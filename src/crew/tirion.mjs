@@ -70,10 +70,9 @@ export function readRun(result) {
   try {
     const data = JSON.parse(stdout);
     status = data.outcome?.status;
-    if (code === 0 && status === 'completed') {
-      ok = true;
-      text = data.final_text || '';
-    }
+    ok = code === 0 && status === 'completed';
+    // A run that reached its limit can still have said something useful.
+    text = data.final_text || '';
     errorFromStdout = data.error || data.outcome?.reason || '';
   } catch {
     // Not JSON

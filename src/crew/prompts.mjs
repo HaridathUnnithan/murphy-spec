@@ -34,8 +34,9 @@ Instructions:
 - Use only pytest and the standard library.
 - Import the app code the same way the existing tests do.
 - No network, no sleep, no skip or xfail.
-- Change no other file. Do not fix the bug.
-- The answer ends with one JSON object: {"hypotheses": ["...", "..."], "expected_from": "README.md, section ..."} with 2 or 3 hypotheses.
+- Change no other file. Do not fix the bug. Do not commit and do not push.
+- Your last message must contain your 2 or 3 hypotheses about the cause as one JSON object, exactly in this form:
+{"hypotheses": ["...", "..."], "expected_from": "README.md, section ..."}
 `;
     },
 
@@ -96,7 +97,7 @@ ${issueBlock(issue)}
 Instructions:
 - Fix the cause in the application code with the smallest clean change.
 - README.md defines the right behaviour.
-- Do not touch tests, CI or settings.
+- Do not touch tests, CI or settings. Do not commit and do not push.
 - No NOSONAR, noqa or skips.
 - No bare except, no eval, no unused code, small functions, because SonarQube checks the change.
 - Run the repro test and then the whole pytest suite.

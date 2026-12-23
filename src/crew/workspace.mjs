@@ -67,7 +67,26 @@ export function createWorkspace(config, agent) {
       await git(['checkout', '-q', '-f', '-B', defaultBranch, `origin/${defaultBranch}`]);
       await git(['reset', '-q', '--hard', `origin/${defaultBranch}`]);
       await git(['clean', '-q', '-fd']);
+      // Only push() may send something to GitHub, so a plain "git push" by a model goes nowhere.
+      await git(['config', 'remote.origin.pushurl', 'no-push-from-here']);
       return defaultBranch;
+    },
+
+    async push(branch) {
+      await git(['push', '-q', config.zooUrl, `HEAD:refs/heads/${branch}`]);
+    },
+
+    /** Tirion sometimes commits its work although it is told not to. The edits stay, the commits go. */
+    async withoutCommits(task) {
+      const branch = (await git(['symbolic-ref', 'HEAD'])).trim();
+      const start = (await git(['rev-parse', 'HEAD'])).trim();
+      try {
+        return await task();
+      } finally {
+        removeStaleLocks(gitDir);
+        await git(['symbolic-ref', 'HEAD', branch]);
+        await git(['reset', '-q', start]);
+      }
     },
 
     async changedFiles() {
