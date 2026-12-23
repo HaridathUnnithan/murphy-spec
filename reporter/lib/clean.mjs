@@ -1,24 +1,37 @@
+// Whoever knows a webhook address can post to the channel, so it counts as a secret.
+const WEBHOOK = /https?:\/\/(?:[\w-]+\.)?(?:discord(?:app)?\.com\/api\/webhooks|hooks\.slack\.com)\/[^\s"'<>)]+/gi;
+
 export function cleanText(value, max = 600) {
   if (value == null) return '';
   let str = String(value);
   // Control characters and direction marks (U+202A-202E, U+2066-2069).
   // U+200C and U+200D survive.
-  str = str.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u202A-\u202E\u2066-\u2069]/g, '');
-  str = str.replace(/(ghp_|gho_|ghs_|github_pat_|sqa_|sqp_|squ_|AIza|sk-|Discord|Slack)[a-zA-Z0-9]*/gi, '[hidden]');
-  str = str.replace(/https:\/\/[^@]+@/gi, 'https://');
-  str = str.replace(/C:\\Users\\[^\\/]+/gi, '~');
+  str = str.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, '');
+  str = str.replace(WEBHOOK, '[hidden]');
+  str = str.replace(/\b(?:gh[oprsu]_|github_pat_|sq[apu]_|AIza|sk-)[\w-]{8,}/g, '[hidden]');
+  str = str.replace(/[A-Za-z]:[\\/]Users[\\/][^\\/\s]+/gi, '~');
+  str = str.replace(/(https?:\/\/)[^\s\/@]+@/g, '$1');
   str = str.trim();
   if (str.length > max) {
-    return str.slice(0, max - 1) + '…';
+    const points = Array.from(str);
+    if (points.length > max) {
+      return points.slice(0, max - 1).join('') + '\u2026';
+    }
   }
   return str;
 }
 
 export function cleanLink(value) {
-  if (typeof value !== 'string' || !value.startsWith('https://')) return '';
-  // Simple check for login in URL
-  if (value.includes('@')) return '';
-  return value;
+  if (typeof value !== 'string') return '';
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:') return '';
+    if (url.username || url.password) return '';
+    if (/[ \t\n\r"<>]/.test(value)) return '';
+    return cleanText(value, Infinity) === value ? value : '';
+  } catch {
+    return '';
+  }
 }
 
 class SafeString {
@@ -47,11 +60,11 @@ export function html(strings, ...values) {
     result += strings[i];
     if (i < values.length) {
       const val = values[i];
-      if (Array.isArray(val)) {
-        result += val.map(escape).join('');
-      } else {
-        result += escape(val);
-      }
+    if (Array.isArray(val)) {
+      result += val.filter(v => v !== null && v !== undefined && v !== false).map(escape).join('');
+    } else if (val !== null && val !== undefined && val !== false) {
+      result += escape(val);
+    }
     }
   }
   return new SafeString(result);

@@ -67,6 +67,15 @@ export function buildIssue(number, events, file) {
   const end = [...events].reverse().find(e => e.time !== null)?.time || null;
   const lastStep = events[events.length - 1];
 
+  let gateStatus = '';
+  if (lastGate) {
+    if (lastGate.event === 'gate_passed') {
+      gateStatus = 'passed';
+    } else {
+      gateStatus = 'failed';
+    }
+  }
+
   return {
     number,
     title: file?.title || 'Untitled issue',
@@ -79,7 +88,7 @@ export function buildIssue(number, events, file) {
     verdict: verdictOf(events),
     runs: counts.runs,
     failures: counts.failures,
-    gate: lastGate ? (lastGate.event === 'gate_passed' ? 'passed' : 'failed') : '',
+    gate: gateStatus,
     gateLink: lastGate?.link || '',
     pr: lastPr?.link || file?.fixPr || '',
     link: firstReceived?.link || '',
@@ -90,45 +99,63 @@ export function buildIssue(number, events, file) {
   };
 }
 
+function inFlightAt(events, issues, position) {
+  const list = [];
+  issues.forEach(issue => {
+    const issueEvents = issue.events;
+    const hasBefore = issueEvents.some(ev => events.indexOf(ev) < position);
+    const hasOutcomeBefore = issueEvents.some(ev => events.indexOf(ev) < position && Object.hasOwn(OUTCOMES, ev.event));
+    if (hasBefore && !hasOutcomeBefore) {
+      const priorEvents = issueEvents.filter(ev => events.indexOf(ev) < position);
+      const lastEvent = priorEvents[priorEvents.length - 1];
+      list.push({ number: issue.number, title: issue.title, step: eventLabel(lastEvent.event), outcome: issue.outcome });
+    }
+  });
+  return list;
+}
+
 export function buildOutages(events, issues) {
   const outages = [];
   let open = null;
+  const eventIndex = new Map();
+  events.forEach((e, idx) => eventIndex.set(e, idx));
   
   events.forEach((e, idx) => {
     if (e.event === 'crashed') {
       if (!open) {
-        open = { start: e.time, end: null, length: null, logged: true, detail: e.detail, inFlight: [] };
+        open = { start: e.time, end: null, length: null, logged: true, detail: e.detail, inFlight: inFlightAt(events, issues, idx) };
       }
     } else if (e.event === 'resumed') {
       if (!open) {
-        const prev = last(events.slice(0, idx), e => e.time !== null);
-        open = { start: prev?.time || e.time, end: null, length: null, logged: false, detail: '', inFlight: [] };
+        const prev = last(events.slice(0, idx), ev => ev.time !== null);
+        open = { start: prev?.time || e.time, end: null, length: null, logged: false, detail: '', inFlight: inFlightAt(events, issues, idx) };
       }
       open.end = e.time;
       open.length = (open.end != null && open.start != null) ? open.end - open.start : null;
-      
-      issues.forEach(issue => {
-        const hasBefore = issue.events.some(ev => events.indexOf(ev) < idx);
-        const hasOutcomeBefore = issue.events.some(ev => events.indexOf(ev) < idx && Object.hasOwn(OUTCOMES, ev.event));
-        if (hasBefore && !hasOutcomeBefore) {
-          const lastEvent = last(issue.events.filter(ev => events.indexOf(ev) < idx), () => true);
-          open.inFlight.push({ number: issue.number, title: issue.title, step: eventLabel(lastEvent.event), outcome: issue.outcome });
-        }
-      });
       outages.push(open);
       open = null;
     }
   });
-  if (open) outages.push(open);
+  if (open) {
+    if (!open.inFlight || open.inFlight.length === 0) {
+      const crashEvent = events.find(e => e.event === 'crashed' && e.time === open.start);
+      const crashIdx = crashEvent ? eventIndex.get(crashEvent) : events.length;
+      open.inFlight = inFlightAt(events, issues, crashIdx);
+    }
+    outages.push(open);
+  }
   return outages;
 }
 
 export function buildGates(events) {
   const tries = [];
+  const firstGateIndices = [];
   events.forEach(e => {
     if (['gate_passed', 'gate_failed'].includes(e.event)) {
       if (!tries.find(t => t.issue === e.issue)) {
         tries.push({ issue: e.issue, passed: e.event === 'gate_passed' });
+        const firstEvent = events.find(ev => (ev.event === 'gate_passed' || ev.event === 'gate_failed') && ev.issue === e.issue);
+        firstGateIndices.push(events.indexOf(firstEvent));
       }
     }
   });
@@ -140,13 +167,14 @@ export function buildGates(events) {
   
   let before = null, after = null;
   if (turningPointIdx !== -1) {
-    const beforeTries = tries.filter(t => {
-      const e = events.find(ev => ev.event === 'gate_failed' && ev.issue === t.issue);
-      return e && events.indexOf(e) < turningPointIdx;
-    });
-    const afterTries = tries.filter(t => {
-      const e = events.find(ev => ev.event === 'gate_failed' && ev.issue === t.issue);
-      return !e || events.indexOf(e) >= turningPointIdx;
+    const beforeTries = [];
+    const afterTries = [];
+    tries.forEach((t, idx) => {
+      if (firstGateIndices[idx] < turningPointIdx) {
+        beforeTries.push(t);
+      } else {
+        afterTries.push(t);
+      }
     });
     before = tally(beforeTries);
     after = tally(afterTries);
@@ -187,23 +215,25 @@ export function buildProblems(events, issues, outages) {
   events.forEach((e, idx) => {
     if (e.event === 'error') problems.push({ kind: 'error', time: e.time, issue: e.issue, detail: e.detail || 'An error without a description', link: e.link });
     if (e.event === 'gate_failed') {
-      const issue = issues.find(i => i.number === e.issue);
-      if (issue && issue.outcome === 'merged') problems.push({ kind: 'gate', time: e.time, issue: e.issue, detail: e.detail || 'The Quality Gate failed', link: e.link });
+      problems.push({ kind: 'gate', time: e.time, issue: e.issue, detail: e.detail || 'The Quality Gate failed', link: e.link });
     }
     if (e.event === 'needs_human') problems.push({ kind: 'handover', time: e.time, issue: e.issue, detail: e.detail || 'Handed to a human', link: e.link });
     
-    if (idx > 0 && e.time && events[idx-1].time && (e.time - events[idx-1].time) > 20 * 60000) {
-      const earlier = events[idx-1].time;
-      const later = e.time;
-      const covered = outages.some(o => o.start <= later && (o.end ?? Infinity) >= earlier);
-      if (!covered) {
-        problems.push({ kind: 'silence', time: earlier, issue: null, detail: `Nothing was logged from ${clock(earlier)} to ${clock(later)}`, link: '' });
+    if (idx > 0 && e.time !== null) {
+      const prevWithTime = last(events.slice(0, idx), ev => ev.time !== null);
+      if (prevWithTime && (e.time - prevWithTime.time) > 20 * 60000) {
+        const earlier = prevWithTime.time;
+        const later = e.time;
+        const covered = outages.some(o => o.start <= later && (o.end ?? Infinity) >= earlier);
+        if (!covered) {
+          problems.push({ kind: 'silence', time: earlier, issue: null, detail: `Nothing was logged from ${clock(earlier)} to ${clock(later)}`, link: '' });
+        }
       }
     }
   });
   
   outages.forEach(o => {
-    if (o.logged) problems.push({ kind: 'crash', time: o.start, issue: null, detail: o.detail || 'The crew stopped without a crash line in the log', link: '' });
+    problems.push({ kind: 'crash', time: o.start, issue: null, detail: o.detail || 'The crew stopped without a crash line in the log', link: '' });
   });
   
   issues.forEach(i => {
