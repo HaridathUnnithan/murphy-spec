@@ -1,0 +1,33 @@
+{
+  "issue": 106,
+  "title": "[SAMPLE] Malayalam name shows as ???",
+  "hypotheses": [
+    "The card is written as ASCII.",
+    "The font has no Malayalam letters."
+  ],
+  "repro_test": "tests/repro/test_issue_106.py",
+  "runs": 5,
+  "failures": 5,
+  "verdict": "confirmed",
+  "confidence": 0.95,
+  "timeline": [
+    {
+      "step": 1,
+      "what": "The name മീര reaches the card printer",
+      "evidence": "cards.py:14"
+    },
+    {
+      "step": 2,
+      "what": "It is encoded as ASCII",
+      "evidence": "cards.py:22 encode(\"ascii\", \"replace\")"
+    },
+    {
+      "step": 3,
+      "what": "Every letter becomes a question mark",
+      "evidence": "AssertionError: '???' != 'മീര'"
+    }
+  ],
+  "fix_pr": "https://example.com/sample/pull/206",
+  "gate": "passed",
+  "status": "merged"
+}

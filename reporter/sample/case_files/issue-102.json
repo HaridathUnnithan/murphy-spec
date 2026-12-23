@@ -1,0 +1,33 @@
+{
+  "issue": 102,
+  "title": "[SAMPLE] Hold list changes order",
+  "hypotheses": [
+    "Two holds share a timestamp and the sort has no tie-break.",
+    "The list is built from a set."
+  ],
+  "repro_test": "tests/repro/test_issue_102.py",
+  "runs": 5,
+  "failures": 2,
+  "verdict": "intermittent",
+  "confidence": 0.7,
+  "timeline": [
+    {
+      "step": 1,
+      "what": "Two people place a hold in the same second",
+      "evidence": "holds.py:12"
+    },
+    {
+      "step": 2,
+      "what": "The list is sorted by time only",
+      "evidence": "holds.py:27 sort(key=placed_at)"
+    },
+    {
+      "step": 3,
+      "what": "Equal times come out in either order",
+      "evidence": "AssertionError: ['B','A'] != ['A','B']"
+    }
+  ],
+  "fix_pr": "https://example.com/sample/pull/202",
+  "gate": "passed",
+  "status": "merged"
+}

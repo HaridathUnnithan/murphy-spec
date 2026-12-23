@@ -1,0 +1,39 @@
+{
+  "issue": 101,
+  "title": "[SAMPLE] Late fee charged twice",
+  "hypotheses": [
+    "The fee is added at return and again at checkout.",
+    "The return is saved twice.",
+    "The fee table has two rows for one book."
+  ],
+  "repro_test": "tests/repro/test_issue_101.py",
+  "runs": 5,
+  "failures": 5,
+  "verdict": "confirmed",
+  "confidence": 0.96,
+  "timeline": [
+    {
+      "step": 1,
+      "what": "A late book is returned",
+      "evidence": "return_book(loan=late)"
+    },
+    {
+      "step": 2,
+      "what": "return_book() adds the fee",
+      "evidence": "fees.py:38 balance += fee"
+    },
+    {
+      "step": 3,
+      "what": "close_day() adds the same fee again",
+      "evidence": "fees.py:41 balance += fee"
+    },
+    {
+      "step": 4,
+      "what": "The balance is double",
+      "evidence": "AssertionError: 40 != 20"
+    }
+  ],
+  "fix_pr": "https://example.com/sample/pull/201",
+  "gate": "passed",
+  "status": "merged"
+}

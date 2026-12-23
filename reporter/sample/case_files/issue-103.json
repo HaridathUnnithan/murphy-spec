@@ -1,0 +1,17 @@
+{
+  "issue": 103,
+  "title": "[SAMPLE] App is slow",
+  "hypotheses": [
+    "A slow query on the home page.",
+    "A slow network on the reporter's side."
+  ],
+  "repro_test": "tests/repro/test_issue_103.py",
+  "runs": 5,
+  "failures": 0,
+  "verdict": "unverified",
+  "confidence": 0.1,
+  "timeline": [],
+  "fix_pr": "",
+  "gate": "none",
+  "status": "waiting"
+}

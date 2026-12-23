@@ -1,0 +1,38 @@
+{
+  "issue": 104,
+  "title": "[SAMPLE] Empty search crashes",
+  "hypotheses": [
+    "The first word is read before checking that there is one.",
+    "The index rejects empty text."
+  ],
+  "repro_test": "tests/repro/test_issue_104.py",
+  "runs": 5,
+  "failures": 5,
+  "verdict": "confirmed",
+  "confidence": 0.98,
+  "timeline": [
+    {
+      "step": 1,
+      "what": "Search runs with empty text",
+      "evidence": "search(\"\")"
+    },
+    {
+      "step": 2,
+      "what": "split() gives an empty list",
+      "evidence": "search.py:9 words = text.split()"
+    },
+    {
+      "step": 3,
+      "what": "The first word is read",
+      "evidence": "search.py:10 words[0]"
+    },
+    {
+      "step": 4,
+      "what": "Python raises",
+      "evidence": "IndexError: list index out of range"
+    }
+  ],
+  "fix_pr": "https://example.com/sample/pull/204",
+  "gate": "passed",
+  "status": "merged"
+}

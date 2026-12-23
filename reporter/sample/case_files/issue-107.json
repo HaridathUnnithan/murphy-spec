@@ -1,0 +1,33 @@
+{
+  "issue": 107,
+  "title": "[SAMPLE] Due date is one day off",
+  "hypotheses": [
+    "The date is taken in UTC, not local time.",
+    "The loan length counts the first day."
+  ],
+  "repro_test": "tests/repro/test_issue_107.py",
+  "runs": 5,
+  "failures": 5,
+  "verdict": "confirmed",
+  "confidence": 0.9,
+  "timeline": [
+    {
+      "step": 1,
+      "what": "A book is borrowed at 11:30 PM",
+      "evidence": "loans.py:18"
+    },
+    {
+      "step": 2,
+      "what": "The date is read in UTC",
+      "evidence": "loans.py:19 datetime.utcnow().date()"
+    },
+    {
+      "step": 3,
+      "what": "The due date starts from the wrong day",
+      "evidence": "AssertionError: 14 != 15"
+    }
+  ],
+  "fix_pr": "",
+  "gate": "none",
+  "status": "fixing"
+}
