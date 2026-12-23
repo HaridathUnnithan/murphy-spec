@@ -2,6 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FileDurableRunStore, OmegaRuntime, ProviderRegistry, DurableRunController, DurableRunWorker } from '@future-agi/omega-core';
 
+const MINUTE = 60_000;
+// The model's test for this one issue was no good. Nothing is down, so the other issues need not wait.
+const OWN_FAULT = /^No usable repro test/;
+
+function pauseAfter(failedCount, error) {
+  if (OWN_FAULT.test(error)) return MINUTE;
+  return failedCount === 1 ? 15 * MINUTE : 60 * MINUTE;
+}
+
 export function createDurable({ config, handlers, sleep, isOver = () => false, now = Date.now, pollIntervalMs = 1000 }) {
   const file = path.join(config.stateDir, 'omega-runs.json');
   let store;
@@ -51,9 +60,8 @@ export function createDurable({ config, handlers, sleep, isOver = () => false, n
   }
 
   async function waitAfterFailure(failed) {
-    const times = failed.map(r => Date.parse(r.endedAt)).sort((a, b) => b - a);
-    const wait = failed.length === 1 ? 15 * 60_000 : 60 * 60_000;
-    const target = times[0] + wait;
+    const [latest] = failed.toSorted((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt));
+    const target = Date.parse(latest.endedAt) + pauseAfter(failed.length, latest.error);
     const delay = target - now();
     if (delay > 0) await sleep(delay);
   }

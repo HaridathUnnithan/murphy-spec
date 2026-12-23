@@ -63,7 +63,7 @@ The functions:
 - `step(agent, issue, attempt, extra = {})`: the key is `<agent>/<issue.number>/<attempt>`. Repeat:
   1. Take the records with this key. If one succeeded, return its parsed output **without running anything**.
   2. After 3 failed records, return `{ halted: 'gave-up' }`.
-  3. After 1 failed record, sleep until 15 minutes after its `endedAt`. After 2, until 60 minutes after the latest one.
+  3. After 1 failed record, sleep until 15 minutes after its `endedAt`. After 2, until 60 minutes after the latest one. When the latest error starts with `No usable repro test`, only this issue is stuck, so sleep 1 minute instead.
   4. If `isOver()`, return `{ halted: 'night-over' }`.
   5. Use the record that is still queued or running, or submit a new one with the input `JSON.stringify({ issue, attempt, ...extra })`. Then call `worker.run()` until `store.get(id)` is succeeded, failed or cancelled.
 - `runOnce(agent)`: submit a new run with the key `<agent>/<now()>` and the input `{}`, run it the same way and return its record. It does not look at `isOver()` and does not try again.

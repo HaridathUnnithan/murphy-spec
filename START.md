@@ -35,7 +35,7 @@ Put these in `.env` in the murphy-spec folder, next to the ones in HANDOFF.md:
 ## How the night behaves
 
 - One issue at a time, oldest first. New issues are picked up within a minute after the current one.
-- When a step fails for a passing reason (quota, Wi-Fi, no gate result in 4 minutes), the whole crew waits 15 minutes, then 60. After the third failure the issue stays unfinished and the next one starts.
+- When a step fails for a passing reason (quota, Wi-Fi, no gate result in 4 minutes), the whole crew waits 15 minutes, then 60. When the model could not write a usable repro test, only that issue is stuck and the wait is 1 minute. After the third failure the issue stays unfinished and the next one starts.
 - If the program itself crashes, it starts again after 10 seconds.
 - The report is written after every issue and at the end. At the end time a running step gets up to 15 more minutes.
 - All steps run as Omega durable runs in `runs/<run id>/state/omega-runs.json`. The shift and the Gatekeeper call no model.
