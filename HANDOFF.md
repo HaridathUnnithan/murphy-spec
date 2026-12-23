@@ -1,0 +1,50 @@
+# investigate() and fix(): how to call them
+
+```js
+import { createCrew } from './src/crew/index.mjs';
+const crew = createCrew();                       // settings come from environment variables
+const found = await crew.investigate(issue);     // Detective
+const fixed = await crew.fix(issue);             // Surgeon, first attempt
+const again = await crew.fix(issue, sonarErrors) // Surgeon, after a failed Quality Gate
+```
+
+`issue` is a GitHub API issue, or `{ number, title, body, url }`. Both functions return a result and do not throw. If your Omega step should retry, throw when `retryable` is true.
+
+## Results
+
+| Call | Result | What to do next |
+|---|---|---|
+| investigate | `{ ok: true, verdict: 'confirmed' or 'intermittent', caseFile }` | call `fix` |
+| investigate | `{ ok: true, verdict: 'unverified', caseFile }` | stop; the comment asking for details is posted |
+| investigate | `{ ok: false, retryable: true, error }` | try again later, for example when Tirion or Wi-Fi was down |
+| fix | `{ ok: true, branch, commit, attempt, caseFile }` | open or update the pull request |
+| fix | `{ ok: false, needsHuman: true, error }` | add the `needs-human` label and log `needs_human` |
+| fix | `{ ok: false, retryable: true, error }` | try again later |
+
+Calling either one again is safe. Finished work comes back with `resumed: true` and no second comment, branch or commit.
+
+## Who does what
+
+- These functions log: `issue_received`, `memory_recalled`, `hypotheses_ready`, `repro_test_written`, `repro_confirmed`, `repro_intermittent`, `repro_unverified`, `case_posted`, `fix_started`, `retried`, `fix_done`, `error`.
+- The Gatekeeper and runner log everything else, including `resumed` after every restart. Use `crew.events.emit(agent, issue, event, { attempt, durationMs, detail, link })`.
+- The Gatekeeper fills `fix_pr`, `gate` and `status` in the case file. Until then `status` is `reproduced` or `unverified`. Later values: `merged`, `needs-human`.
+- `sonarErrors` can be the `issues` array from SonarQube's `/api/issues/search`, unchanged.
+- Store a lesson with `await crew.memory.store('python:S5754: catch a specific exception', ['sonar', 'python:S5754'])`. The next prompts include it.
+- `crew.github.listOpenBugs()` gives the open issues labelled `bug`, oldest first.
+
+## Timing
+
+A normal call should take a few minutes. The hard limits add up to about 23 minutes for `investigate` and 50 for `fix`. If you set `recoverStaleAfterMs`, a lease or a step timeout, make it longer than 50 minutes or keep a heartbeat running, or Omega will start the same work twice. Run one process per agent.
+
+## Settings
+
+| Variable | Meaning |
+|---|---|
+| `MURPHY_ZOO_REPO` | `owner/bug-zoo` (required) |
+| `MURPHY_RUN_ID` | set it once, for example `night-2026-12-23`, and keep it after a restart |
+| `GITHUB_TOKEN` | needs Issues and Contents write on bug-zoo. Without it, `gh auth token` is used |
+| `MURPHY_PYTHON` | Python that has pytest and the bug-zoo requirements installed |
+| `MURPHY_TIRION` | full path of tirion.exe, if it is not on PATH |
+| `MURPHY_TIRION_PROFILE`, `MURPHY_TIRION_MODEL` | only to override the model chosen in Tirion |
+
+Git must be able to push to bug-zoo without asking, and `user.name` and `user.email` must be set. Add `.work/` to `.gitignore`, and keep `runs/*/state/` out of commits.

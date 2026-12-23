@@ -10,3 +10,5 @@ node_modules/
 .scannerwork/
 __pycache__/
 .pytest_cache/
+.work/
+runs/*/state/
