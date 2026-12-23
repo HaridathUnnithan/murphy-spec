@@ -57,6 +57,21 @@ function verdictOf(events) {
   return e.event.replace('repro_', '');
 }
 
+/** The detail of issue_received has the form "title: body". */
+function titleFrom(detail) {
+  const title = (detail ?? '').split(': ')[0].trim();
+  if (!title) return 'Untitled issue';
+  const points = Array.from(title);
+  return points.length > 80 ? `${points.slice(0, 80).join('')}\u2026` : title;
+}
+
+/** Why an issue without an outcome stopped, as far as the log tells. */
+function whyUnfinished(issue) {
+  const { event, detail } = issue.lastStep;
+  if (event === 'error') return `Not finished. ${detail || 'The last step was an error.'}`;
+  return `Not finished. Last step in the log: ${eventLabel(event)}.`;
+}
+
 export function buildIssue(number, events, file) {
   const counts = (file && file.runs !== null) ? file : countsFrom(events);
   const firstReceived = events.find(e => e.event === 'issue_received');
@@ -78,7 +93,7 @@ export function buildIssue(number, events, file) {
 
   return {
     number,
-    title: file?.title || 'Untitled issue',
+    title: file?.title || titleFrom(firstReceived?.detail),
     report: firstReceived?.detail || '',
     events,
     hypotheses: file?.hypotheses ?? [],
@@ -210,10 +225,20 @@ export function buildRepeats(issues) {
   return repeats;
 }
 
+/** Equal errors of one issue become one entry at the time of the first. */
+function errorEntry(first, events) {
+  const same = events.filter(e => e.event === 'error' && e.issue === first.issue && e.detail === first.detail);
+  if (same[0] !== first) return null;
+  const text = first.detail || 'An error without a description';
+  const times = same.length > 1 ? ` (${same.length} times, last at ${clock(same.at(-1).time)})` : '';
+  return { kind: 'error', time: first.time, issue: first.issue, detail: text + times, link: first.link };
+}
+
 export function buildProblems(events, issues, outages) {
   const problems = [];
   events.forEach((e, idx) => {
-    if (e.event === 'error') problems.push({ kind: 'error', time: e.time, issue: e.issue, detail: e.detail || 'An error without a description', link: e.link });
+    const entry = e.event === 'error' ? errorEntry(e, events) : null;
+    if (entry) problems.push(entry);
     if (e.event === 'gate_failed') {
       problems.push({ kind: 'gate', time: e.time, issue: e.issue, detail: e.detail || 'The Quality Gate failed', link: e.link });
     }
@@ -236,10 +261,10 @@ export function buildProblems(events, issues, outages) {
     problems.push({ kind: 'crash', time: o.start, issue: null, detail: o.detail || 'The crew stopped without a crash line in the log', link: '' });
   });
   
-  issues.forEach(i => {
-    if (i.outcome === 'unfinished') problems.push({ kind: 'unfinished', time: i.end, issue: i.number, detail: `Not finished. Last step: ${eventLabel(i.lastStep.event)}`, link: i.link });
+  issues.filter(i => i.outcome === 'unfinished').forEach(i => {
+    problems.push({ kind: 'unfinished', time: i.end, issue: i.number, detail: whyUnfinished(i), link: i.link });
   });
-  
+
   return problems.sort((a, b) => (a.time || Infinity) - (b.time || Infinity));
 }
 
@@ -302,6 +327,6 @@ export function adviceFor(issue) {
     return e?.detail || 'The crew tried and could not finish this one, please take over.';
   }
   if (issue.outcome === 'unverified') return 'The crew could not reproduce this. More details from the reporter are needed.';
-  if (issue.outcome === 'unfinished') return `The run ended before this was finished. Last step: ${eventLabel(issue.lastStep.event)}.`;
+  if (issue.outcome === 'unfinished') return whyUnfinished(issue);
   return '';
 }
